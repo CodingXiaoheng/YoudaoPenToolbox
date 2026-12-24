@@ -1,0 +1,17 @@
+{
+  "id": "generic-rk3562",
+  "display_name": "Generic RK3562 (Auto-Probe)",
+  "soc": "rk3562",
+  "maskrom_pids": ["0x350d"],
+  "chip_info_tokens": ["3562"],
+  "board_compatibles": ["rockchip,rk3562"],
+  "usb471": "usb471.bin",
+  "usb472": "usb472.bin",
+  "rescue_itb": "rescue.itb",
+  "usb_gadget": {
+    "vid": "0x2207",
+    "pid": "0x0011",
+    "functions": ["mtp", "adb"]
+  },
+  "notes": "Auto-probes sdhci (52MHz 8-bit) and sdmmc0 (50MHz 4-bit) with forced HS peripheral OTG."
+}

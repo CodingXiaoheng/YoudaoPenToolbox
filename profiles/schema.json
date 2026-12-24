@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RK_MTP_DebugTool Device Profile",
+  "type": "object",
+  "required": ["id", "display_name", "soc"],
+  "properties": {
+    "id": { "type": "string" },
+    "display_name": { "type": "string" },
+    "soc": { "type": "string", "enum": ["rk3566", "rk3568", "rk3562", "rv1106"] },
+    "extends": { "type": "string", "description": "Optional base profile id to inherit usb471/usb472/rescue_itb from" },
+    "maskrom_pids": { "type": "array", "items": { "type": "string" } },
+    "chip_info_tokens": { "type": "array", "items": { "type": "string" } },
+    "board_compatibles": { "type": "array", "items": { "type": "string" } },
+    "usb471": { "type": "string" },
+    "usb472": { "type": "string" },
+    "rescue_itb": { "type": "string" },
+    "usb_gadget": {
+      "type": "object",
+      "properties": {
+        "vid": { "type": "string" },
+        "pid": { "type": "string" },
+        "functions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

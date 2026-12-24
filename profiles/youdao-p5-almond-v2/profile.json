@@ -1,0 +1,8 @@
+{
+  "id": "youdao-p5-almond-v2",
+  "display_name": "有道词典笔 P5 (RK3566)",
+  "soc": "rk3566",
+  "extends": "generic-rk3566",
+  "board_compatibles": ["rockchip,rk3566-almond-v2", "rockchip,rk3566-almond"],
+  "notes": "Board profile overlay for Youdao P5 (RK3566 + RK817 PMIC + 32GB eMMC). Inherits generic-rk3566 payloads."
+}

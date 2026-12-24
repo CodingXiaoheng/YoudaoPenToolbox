@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rockchip vendor ID 0x2207 (8711): matches Maskrom, Loader, Fastboot, Stock ADB, Rescue 2207:0011 -->
+    <usb-device vendor-id="8711" />
+    <!-- Google / Android Fastboot vendor ID 0x18d1 (6353) -->
+    <usb-device vendor-id="6353" product-id="19712" />
+    <usb-device vendor-id="6353" product-id="20192" />
+</resources>

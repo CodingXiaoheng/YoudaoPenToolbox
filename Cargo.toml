@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pen-pm-core",
+    "host/rk-rescue-core",
+    "host/rk-rescue-cli",
+    "host/rk-rescue-jni",
+]

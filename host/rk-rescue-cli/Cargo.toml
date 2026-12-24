@@ -1,0 +1,13 @@
+[package]
+name = "rk-rescue-cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "rk-rescue"
+path = "src/main.rs"
+
+[dependencies]
+pen-pm-core = { path = "../../crates/pen-pm-core" }
+rk-rescue-core = { path = "../rk-rescue-core" }
+serde_json = "1.0"

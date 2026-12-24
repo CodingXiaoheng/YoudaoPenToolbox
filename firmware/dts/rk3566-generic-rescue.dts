@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-2.0+
+/dts-v1/;
+
+#include "rk3566.dtsi"
+
+/ {
+	model = "Rockchip RK3566/RK3568 Generic RAM Rescue";
+	compatible = "rockchip,rk3566-generic-rescue", "rockchip,rk3566";
+
+	aliases {
+		mmc0 = &sdhci;
+		mmc1 = &sdmmc0;
+	};
+
+	chosen {
+		bootargs = "usbcore.autosuspend=-1 clk_ignore_unused pd_ignore_unused rdinit=/init loglevel=8 ignore_loglevel printk.devkmsg=on panic=5";
+	};
+};
+
+&reserved_memory {
+	ramoops: ramoops@110000 {
+		compatible = "ramoops";
+		reg = <0x0 0x110000 0x0 0xf0000>;
+		record-size = <0x20000>;
+		console-size = <0x80000>;
+		ftrace-size = <0x00000>;
+		pmsg-size = <0x40000>;
+	};
+};
+
+&cpu0 {
+	/delete-property/ operating-points-v2;
+	/delete-property/ cpu-idle-states;
+};
+
+&cpu1 {
+	/delete-property/ operating-points-v2;
+	/delete-property/ cpu-idle-states;
+};
+
+&cpu2 {
+	/delete-property/ operating-points-v2;
+	/delete-property/ cpu-idle-states;
+};
+
+&cpu3 {
+	/delete-property/ operating-points-v2;
+	/delete-property/ cpu-idle-states;
+};
+
+&display_subsystem {
+	status = "disabled";
+};
+
+&vpu {
+	status = "disabled";
+};
+
+&rkvdec {
+	/delete-property/ vdec-supply;
+};
+
+&rng {
+	status = "okay";
+};
+
+&wdt {
+	status = "okay";
+};
+
+&sdhci {
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	supports-emmc;
+	cap-mmc-highspeed;
+	max-frequency = <52000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_bus8 &emmc_clk &emmc_cmd>;
+	status = "okay";
+};
+
+&sdmmc0 {
+	bus-width = <4>;
+	no-sdio;
+	no-mmc;
+	cap-sd-highspeed;
+	disable-wp;
+	max-frequency = <50000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc0_bus4 &sdmmc0_clk &sdmmc0_cmd>;
+	status = "okay";
+};
+
+&usb2phy0 {
+	status = "okay";
+};
+
+&u2phy0_otg {
+	status = "okay";
+};
+
+&usbdrd30 {
+	status = "okay";
+};
+
+&usbdrd_dwc3 {
+	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+	/delete-property/ role-switch-default-mode;
+	/delete-property/ extcon;
+	maximum-speed = "high-speed";
+	phys = <&u2phy0_otg>;
+	phy-names = "usb2-phy";
+	snps,dis_u2_susphy_quirk;
+	status = "okay";
+};

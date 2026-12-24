@@ -1,0 +1,12 @@
+.build_cache/
+target/
+dist/
+*.log
+*.tmp
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/profiles/
+android/app/src/main/assets/profiles_index.txt
+android/app/src/main/jniLibs/

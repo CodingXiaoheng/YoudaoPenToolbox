@@ -1,0 +1,8 @@
+{
+  "id": "youdao-p6-olive",
+  "display_name": "有道词典笔 P6 (RK3562)",
+  "soc": "rk3562",
+  "extends": "generic-rk3562",
+  "board_compatibles": ["rockchip,rk3562-olive"],
+  "notes": "Board profile overlay for Youdao P6 (RK3562 olive_platform). Inherits generic-rk3562 payloads."
+}

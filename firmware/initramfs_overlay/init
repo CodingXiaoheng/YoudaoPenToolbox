@@ -1,0 +1,227 @@
+#!/bin/sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+
+# Populate busybox applets FIRST using explicit /bin/busybox invocation (before any bare commands)
+for app in $(/bin/busybox --list); do
+    if [ ! -e "/bin/${app}" ] && [ ! -e "/sbin/${app}" ] && [ ! -e "/usr/bin/${app}" ]; then
+        /bin/busybox ln -s /bin/busybox "/bin/${app}"
+    fi
+done
+
+/bin/busybox mkdir -p /proc /sys /dev /run /tmp /root /mnt/rescue_root
+/bin/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+/bin/busybox mkdir -p /dev/pts /dev/usb-ffs/mtp /dev/usb-ffs/adb
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devpts devpts /dev/pts
+/bin/busybox mount -t configfs none /sys/kernel/config
+/bin/busybox mount -t pstore pstore /sys/fs/pstore 2>/dev/null || true
+/bin/busybox mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null || true
+/bin/busybox mount -t tmpfs tmpfs /run
+/bin/busybox mount -t tmpfs tmpfs /tmp
+
+log_kmsg() {
+    echo "<6>[rk-rescue] $*" > /dev/kmsg 2>/dev/null || true
+    echo "[rk-rescue] $*"
+}
+
+dump_logs_to_kmsg() {
+    for lf in /tmp/probe.log /tmp/udc_bind.err /tmp/mtp.log /tmp/adbd.log; do
+        [ -s "${lf}" ] || continue
+        log_kmsg "--- ${lf} ---"
+        while IFS= read -r line; do
+            echo "<6>[rk-rescue] ${line}" > /dev/kmsg 2>/dev/null || true
+        done < "${lf}"
+    done
+}
+
+log_kmsg "Initramfs mounts ready"
+
+# Feed hardware watchdog immediately so 25s U-Boot WDT never resets a healthy rescue session
+for wdev in /dev/watchdog /dev/watchdog0; do
+    if [ -c "${wdev}" ]; then
+        /bin/busybox watchdog -t 5 -T 25 "${wdev}" 2>/dev/null &
+        break
+    fi
+done
+
+flush_diag_logs() {
+    tag="${1:-stage}"
+    {
+        echo "=== RK_RESCUE ${tag} ($(date 2>/dev/null || true)) ==="
+        uname -a 2>/dev/null || true
+        for u in /sys/class/udc/*; do
+            [ -e "${u}" ] || continue
+            un="$(basename "${u}")"
+            echo "UDC=${un} state=$(cat "${u}/state" 2>/dev/null) pwr=$(cat "/sys/bus/platform/devices/${un}/power/control" 2>/dev/null) dbg_mode=$(cat "/sys/kernel/debug/usb/${un}/mode" 2>/dev/null)"
+        done
+        echo "--- probe.log ---"; cat /tmp/probe.log 2>/dev/null || true
+        echo "--- udc_bind.err ---"; cat /tmp/udc_bind.err 2>/dev/null || true
+        echo "--- mtp.log ---"; cat /tmp/mtp.log 2>/dev/null || true
+        echo "--- adbd.log ---"; cat /tmp/adbd.log 2>/dev/null || true
+        echo "--- dmesg ---"; dmesg 2>/dev/null || true
+    } > /tmp/rk_rescue_boot.log 2>/dev/null || true
+    cat /tmp/rk_rescue_boot.log > /dev/pmsg0 2>/dev/null || true
+    mkdir -p /run/device_logs 2>/dev/null || true
+    cp -f /tmp/rk_rescue_boot.log /run/device_logs/rk_rescue_boot.log 2>/dev/null || true
+    if [ "${tag}" = "usb-timeout" ] || [ "${tag}" = "no-udc" ]; then
+        if grep -q " /mnt/rescue_root/userdata " /proc/mounts 2>/dev/null; then
+            cp -f /tmp/rk_rescue_boot.log /mnt/rescue_root/userdata/rk_rescue_boot.log 2>/dev/null || true
+        fi
+    fi
+    sync 2>/dev/null || true
+}
+
+ip link set lo up 2>/dev/null || ifconfig lo 127.0.0.1 up 2>/dev/null || true
+
+log_kmsg "Probing storage & device identity..."
+if /usr/bin/rescue-ctl probe >/tmp/probe.log 2>&1; then
+    probe_rc=0
+else
+    probe_rc=$?
+fi
+mnt_summary=$(grep ' /mnt/rescue_root/' /proc/mounts 2>/dev/null | awk '{print $2}' | tr '\n' ' ')
+log_kmsg "rescue-ctl probe rc=${probe_rc} mounts=[${mnt_summary}]"
+flush_diag_logs "after-probe"
+
+if [ ! -s /run/rescue_device.json ]; then
+    log_kmsg "WARN: /run/rescue_device.json missing; writing fallback JSON"
+    cat > /run/rescue_device.json <<'EOF'
+{"soc_compatible":"rk356x","rescue_model":"Rockchip Generic Rescue","detected_board_model":null,"detected_board_compatible":[],"serial_number":"RK-RESCUE-0001","disk_dev":"/dev/mmcblk0","disk_name":"mmcblk0","disk_size_bytes":0,"boot_parts":[],"partitions":[],"active_slot":null}
+EOF
+fi
+
+SERIAL=$(sed -n 's/.*"serial_number": "\([^"]*\)".*/\1/p' /run/rescue_device.json | head -n 1)
+PRODUCT=$(sed -n 's/.*"detected_board_model": "\([^"]*\)".*/\1/p' /run/rescue_device.json | head -n 1)
+[ -n "${SERIAL}" ] || SERIAL="RK-RESCUE-0001"
+[ -n "${PRODUCT}" ] || PRODUCT=$(sed -n 's/.*"rescue_model": "\([^"]*\)".*/\1/p' /run/rescue_device.json | head -n 1)
+[ -n "${PRODUCT}" ] || PRODUCT="Rockchip Rescue Device"
+
+GADGET=/sys/kernel/config/usb_gadget/rescue
+mkdir -p "${GADGET}"
+echo 0x2207 > "${GADGET}/idVendor"
+echo 0x0011 > "${GADGET}/idProduct"
+echo 0x0200 > "${GADGET}/bcdUSB"
+echo 0x0310 > "${GADGET}/bcdDevice"
+
+mkdir -p "${GADGET}/strings/0x409"
+echo "${SERIAL}" > "${GADGET}/strings/0x409/serialnumber"
+echo "Rockchip_Rescue" > "${GADGET}/strings/0x409/manufacturer"
+echo "${PRODUCT}" > "${GADGET}/strings/0x409/product"
+
+mkdir -p "${GADGET}/functions/ffs.mtp"
+mkdir -p "${GADGET}/functions/ffs.adb"
+
+mkdir -p "${GADGET}/configs/b.1/strings/0x409"
+echo "mtp_adb" > "${GADGET}/configs/b.1/strings/0x409/configuration"
+echo 500 > "${GADGET}/configs/b.1/MaxPower"
+
+echo 0x01 > "${GADGET}/os_desc/b_vendor_code"
+echo "MSFT100" > "${GADGET}/os_desc/qw_sign"
+echo 1 > "${GADGET}/os_desc/use"
+ln -s "${GADGET}/configs/b.1" "${GADGET}/os_desc/b.1"
+
+ln -s "${GADGET}/functions/ffs.mtp" "${GADGET}/configs/b.1/f1"
+ln -s "${GADGET}/functions/ffs.adb" "${GADGET}/configs/b.1/f2"
+
+mount -t functionfs mtp /dev/usb-ffs/mtp
+mount -t functionfs adb /dev/usb-ffs/adb
+
+/usr/bin/mtp-responder /dev/usb-ffs/mtp /mnt/rescue_root /run/rescue_device.json >/tmp/mtp.log 2>&1 &
+MTP_PID=$!
+/usr/bin/adbd >/tmp/adbd.log 2>&1 &
+ADB_PID=$!
+
+# Wait for both FunctionFS daemons to publish ep0 descriptors
+i=0
+while [ $i -lt 40 ]; do
+    if [ -e /dev/usb-ffs/mtp/ep1 ] && [ -e /dev/usb-ffs/adb/ep1 ]; then
+        break
+    fi
+    sleep 0.1
+    i=$((i + 1))
+done
+log_kmsg "FFS ep1 wait i=${i} mtp=$( [ -e /dev/usb-ffs/mtp/ep1 ] && echo yes || echo no ) adb=$( [ -e /dev/usb-ffs/adb/ep1 ] && echo yes || echo no )"
+
+if [ -z "$(ls /sys/class/udc 2>/dev/null)" ]; then
+    for udc_dev in /sys/bus/platform/devices/*.usb; do
+        [ -e "${udc_dev}" ] || continue
+        un="$(basename "${udc_dev}")"
+        [ -w "${udc_dev}/power/control" ] && echo on > "${udc_dev}/power/control" 2>/dev/null || true
+        if [ -w "/sys/kernel/debug/usb/${un}/mode" ]; then
+            echo device > "/sys/kernel/debug/usb/${un}/mode" 2>/dev/null || true
+            k=0
+            while [ $k -lt 25 ] && [ "$(cat "/sys/kernel/debug/usb/${un}/mode" 2>/dev/null)" != "device" ]; do
+                sleep 0.2
+                k=$((k + 1))
+            done
+        fi
+    done
+    for role_path in /sys/class/usb_role/*-role-switch/role; do
+        [ -e "${role_path}" ] && echo device > "${role_path}" 2>/dev/null || true
+    done
+    k=0
+    while [ $k -lt 25 ] && [ -z "$(ls /sys/class/udc 2>/dev/null)" ]; do
+        sleep 0.2
+        k=$((k + 1))
+    done
+fi
+UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+log_kmsg "Detected UDC=[${UDC:-none}]"
+if [ -n "${UDC}" ]; then
+
+    log_kmsg "Binding UDC: ${UDC}"
+    if ! echo "${UDC}" > "${GADGET}/UDC" 2>/tmp/udc_bind.err; then
+        log_kmsg "UDC bind failed with os_desc; retrying without os_desc..."
+        echo "" > "${GADGET}/UDC" 2>/dev/null || true
+        echo 0 > "${GADGET}/os_desc/use" 2>/dev/null || true
+        rm -f "${GADGET}/os_desc/b.1" 2>/dev/null || true
+        if ! echo "${UDC}" > "${GADGET}/UDC" 2>>/tmp/udc_bind.err; then
+            log_kmsg "UDC bind failed with ffs.mtp+ffs.adb; retrying ffs.adb only..."
+            rm -f "${GADGET}/configs/b.1/f1" 2>/dev/null || true
+            echo "${UDC}" > "${GADGET}/UDC" 2>>/tmp/udc_bind.err || true
+        fi
+    fi
+
+    # Self-check: ensure USB reaches 'configured' within 15s, else save logs to RAM/eMMC and reboot normal
+    usb_ready=0
+    j=0
+    while [ $j -lt 30 ]; do
+        st=$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)
+        if [ "${st}" = "configured" ]; then
+            usb_ready=1
+            break
+        fi
+        sleep 0.5
+        j=$((j + 1))
+    done
+
+    if [ "${usb_ready}" -eq 1 ]; then
+        log_kmsg "UDC ${UDC} configured; MTP + Root ADB ready"
+        flush_diag_logs "usb-configured"
+    else
+        log_kmsg "ERROR: UDC ${UDC} did not reach configured state in 15s (state=$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)); saving logs and rebooting normal"
+        dump_logs_to_kmsg
+        flush_diag_logs "usb-timeout"
+        /usr/bin/rescue-ctl reboot normal 2>/dev/null || /bin/busybox reboot -f
+    fi
+else
+    log_kmsg "ERROR: No UDC found in /sys/class/udc; saving logs and rebooting normal"
+    dump_logs_to_kmsg
+    flush_diag_logs "no-udc"
+    /usr/bin/rescue-ctl reboot normal 2>/dev/null || /bin/busybox reboot -f
+fi
+
+# Supervise daemons cleanly
+while true; do
+    if ! kill -0 "${MTP_PID}" 2>/dev/null; then
+        /usr/bin/mtp-responder /dev/usb-ffs/mtp /mnt/rescue_root /run/rescue_device.json >>/tmp/mtp.log 2>&1 &
+        MTP_PID=$!
+    fi
+    if ! kill -0 "${ADB_PID}" 2>/dev/null; then
+        /usr/bin/adbd >>/tmp/adbd.log 2>&1 &
+        ADB_PID=$!
+    fi
+    sleep 2
+done

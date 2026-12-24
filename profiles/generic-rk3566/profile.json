@@ -1,0 +1,17 @@
+{
+  "id": "generic-rk3566",
+  "display_name": "Generic RK3566 / RK3568 (Auto-Probe)",
+  "soc": "rk3566",
+  "maskrom_pids": ["0x350a"],
+  "chip_info_tokens": ["3566", "3568", "356X"],
+  "board_compatibles": ["rockchip,rk3566", "rockchip,rk3568"],
+  "usb471": "usb471.bin",
+  "usb472": "usb472.bin",
+  "rescue_itb": "rescue.itb",
+  "usb_gadget": {
+    "vid": "0x2207",
+    "pid": "0x0011",
+    "functions": ["mtp", "adb"]
+  },
+  "notes": "Auto-probes sdhci (52MHz 8-bit) and sdmmc0 (50MHz 4-bit) with forced HS peripheral OTG."
+}
