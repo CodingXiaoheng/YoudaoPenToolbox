@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "pen-pm-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "libc",
@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "rk-rescue-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pen-pm-core",
  "rk-rescue-core",
@@ -292,7 +292,7 @@ dependencies = [
 
 [[package]]
 name = "rk-rescue-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "serde",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "rk-rescue-jni"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "jni",
  "libc",

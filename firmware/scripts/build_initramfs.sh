@@ -18,7 +18,8 @@ for req in \
     "${KOUT}/rk3562-generic-rescue.dtb" \
     "${TARGET_BINS}/bin/busybox" \
     "${TARGET_BINS}/bin/adbd" \
-    "${TARGET_BINS}/bin/e2fsck"; do
+    "${TARGET_BINS}/bin/e2fsck" \
+    "${TARGET_BINS}/lib64/libc.so.6"; do
     if [ ! -s "${req}" ]; then
         need_bootstrap=1
         break
@@ -51,6 +52,8 @@ if [ "${need_bootstrap}" -eq 1 ]; then
         [ -s "${TARGET_BINS}/bin/adbd" ] || cp -f "${TMP_BOOT}/rootfs/usr/bin/adbd" "${TARGET_BINS}/bin/adbd"
         [ -s "${TARGET_BINS}/bin/e2fsck" ] || cp -f "${TMP_BOOT}/rootfs/sbin/e2fsck" "${TARGET_BINS}/bin/e2fsck"
         if [ -d "${TMP_BOOT}/rootfs/lib64" ]; then
+            rm -rf "${TARGET_BINS}/lib64"
+            mkdir -p "${TARGET_BINS}/lib64"
             cp -a "${TMP_BOOT}/rootfs/lib64/." "${TARGET_BINS}/lib64/"
         fi
         chmod 0755 "${TARGET_BINS}/bin/busybox" "${TARGET_BINS}/bin/adbd" "${TARGET_BINS}/bin/e2fsck"
@@ -99,8 +102,11 @@ chmod 0755 "${STAGE}/usr/bin/adbd" "${STAGE}/sbin/e2fsck"
 ln -sf e2fsck "${STAGE}/sbin/fsck.ext4"
 
 cp -a "${TARGET_BINS}/lib64/"* "${STAGE}/lib64/"
-chmod 0755 "${STAGE}/lib64/"*
-ln -sf ../lib64/ld-linux-aarch64.so.1 "${STAGE}/lib/ld-linux-aarch64.so.1"
+chmod 0755 "${STAGE}/lib64/"* || true
+for libpath in "${STAGE}/lib64/"*; do
+    libname="$(basename "${libpath}")"
+    ln -sf "../lib64/${libname}" "${STAGE}/lib/${libname}"
+done
 
 # Convenience wrapper commands for adb shell users
 cat > "${STAGE}/usr/bin/reboot-normal" <<'EOF'
@@ -147,6 +153,16 @@ EOF
 
 cp -f "${ROOT_DIR}/firmware/initramfs_overlay/init" "${STAGE}/init"
 chmod 0755 "${STAGE}/init"
+
+if command -v qemu-aarch64 >/dev/null 2>&1; then
+    echo "[*] Verifying initramfs binaries on qemu-aarch64 -cpu cortex-a53..."
+    (
+        ulimit -c 0
+        qemu-aarch64 -cpu cortex-a53 -L "${STAGE}" "${STAGE}/sbin/e2fsck" -V >/dev/null
+        qemu-aarch64 -cpu cortex-a53 -L "${STAGE}" "${STAGE}/usr/bin/miniapp_cli" blacklist --json >/dev/null
+    )
+    echo "[OK] e2fsck and miniapp_cli verified on ARMv8.0-A Cortex-A53"
+fi
 
 echo "[*] Packing initramfs -> ${OUT}..."
 (cd "${STAGE}" && find . -print0 | cpio --null -o -H newc --owner root:root 2>/dev/null) | gzip -9 > "${OUT}"

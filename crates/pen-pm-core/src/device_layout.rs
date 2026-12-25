@@ -264,7 +264,11 @@ fn map_platform_token(raw: &str) -> Option<(String, Vec<String>, String)> {
             vec!["orange".to_string(), "popcorn".to_string()],
             "有道词典笔 X7".to_string(),
         ))
-    } else if low.contains("melon-pro") || low.contains("melon_pro") {
+    } else if low.contains("melon-pro")
+        || low.contains("melon_pro")
+        || low.contains("rk3562-melon")
+        || (low.contains("rk3562") && low.contains("melon"))
+    {
         Some((
             "melon_pro_platform".to_string(),
             vec!["melon_pro".to_string(), "melon".to_string()],

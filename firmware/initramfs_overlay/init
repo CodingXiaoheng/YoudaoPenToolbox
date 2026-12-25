@@ -27,7 +27,7 @@ log_kmsg() {
 }
 
 dump_logs_to_kmsg() {
-    for lf in /tmp/probe.log /tmp/udc_bind.err /tmp/mtp.log /tmp/adbd.log; do
+    for lf in /tmp/probe.log /tmp/fixup_usb.log /tmp/udc_bind.err /tmp/mtp.log /tmp/adbd.log; do
         [ -s "${lf}" ] || continue
         log_kmsg "--- ${lf} ---"
         while IFS= read -r line; do
@@ -57,6 +57,7 @@ flush_diag_logs() {
             echo "UDC=${un} state=$(cat "${u}/state" 2>/dev/null) pwr=$(cat "/sys/bus/platform/devices/${un}/power/control" 2>/dev/null) dbg_mode=$(cat "/sys/kernel/debug/usb/${un}/mode" 2>/dev/null)"
         done
         echo "--- probe.log ---"; cat /tmp/probe.log 2>/dev/null || true
+        echo "--- fixup_usb.log ---"; cat /tmp/fixup_usb.log 2>/dev/null || true
         echo "--- udc_bind.err ---"; cat /tmp/udc_bind.err 2>/dev/null || true
         echo "--- mtp.log ---"; cat /tmp/mtp.log 2>/dev/null || true
         echo "--- adbd.log ---"; cat /tmp/adbd.log 2>/dev/null || true
@@ -65,11 +66,6 @@ flush_diag_logs() {
     cat /tmp/rk_rescue_boot.log > /dev/pmsg0 2>/dev/null || true
     mkdir -p /run/device_logs 2>/dev/null || true
     cp -f /tmp/rk_rescue_boot.log /run/device_logs/rk_rescue_boot.log 2>/dev/null || true
-    if [ "${tag}" = "usb-timeout" ] || [ "${tag}" = "no-udc" ]; then
-        if grep -q " /mnt/rescue_root/userdata " /proc/mounts 2>/dev/null; then
-            cp -f /tmp/rk_rescue_boot.log /mnt/rescue_root/userdata/rk_rescue_boot.log 2>/dev/null || true
-        fi
-    fi
     sync 2>/dev/null || true
 }
 
@@ -122,9 +118,6 @@ echo "MSFT100" > "${GADGET}/os_desc/qw_sign"
 echo 1 > "${GADGET}/os_desc/use"
 ln -s "${GADGET}/configs/b.1" "${GADGET}/os_desc/b.1"
 
-ln -s "${GADGET}/functions/ffs.mtp" "${GADGET}/configs/b.1/f1"
-ln -s "${GADGET}/functions/ffs.adb" "${GADGET}/configs/b.1/f2"
-
 mount -t functionfs mtp /dev/usb-ffs/mtp
 mount -t functionfs adb /dev/usb-ffs/adb
 
@@ -143,6 +136,21 @@ while [ $i -lt 40 ]; do
     i=$((i + 1))
 done
 log_kmsg "FFS ep1 wait i=${i} mtp=$( [ -e /dev/usb-ffs/mtp/ep1 ] && echo yes || echo no ) adb=$( [ -e /dev/usb-ffs/adb/ep1 ] && echo yes || echo no )"
+
+# Only link FunctionFS functions whose daemon actually published ep1
+if [ -e /dev/usb-ffs/mtp/ep1 ]; then
+    ln -sf "${GADGET}/functions/ffs.mtp" "${GADGET}/configs/b.1/f1"
+fi
+if [ -e /dev/usb-ffs/adb/ep1 ]; then
+    ln -sf "${GADGET}/functions/ffs.adb" "${GADGET}/configs/b.1/f2"
+fi
+
+/usr/bin/rescue-ctl fixup-usb >/tmp/fixup_usb.log 2>&1 || true
+if [ -s /tmp/fixup_usb.log ]; then
+    while IFS= read -r line; do
+        log_kmsg "${line}"
+    done < /tmp/fixup_usb.log
+fi
 
 if [ -z "$(ls /sys/class/udc 2>/dev/null)" ]; then
     for udc_dev in /sys/bus/platform/devices/*.usb; do
@@ -171,6 +179,7 @@ UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
 log_kmsg "Detected UDC=[${UDC:-none}]"
 if [ -n "${UDC}" ]; then
 
+    /usr/bin/rescue-ctl fixup-usb >>/tmp/fixup_usb.log 2>&1 || true
     log_kmsg "Binding UDC: ${UDC}"
     if ! echo "${UDC}" > "${GADGET}/UDC" 2>/tmp/udc_bind.err; then
         log_kmsg "UDC bind failed with os_desc; retrying without os_desc..."
@@ -178,13 +187,18 @@ if [ -n "${UDC}" ]; then
         echo 0 > "${GADGET}/os_desc/use" 2>/dev/null || true
         rm -f "${GADGET}/os_desc/b.1" 2>/dev/null || true
         if ! echo "${UDC}" > "${GADGET}/UDC" 2>>/tmp/udc_bind.err; then
-            log_kmsg "UDC bind failed with ffs.mtp+ffs.adb; retrying ffs.adb only..."
-            rm -f "${GADGET}/configs/b.1/f1" 2>/dev/null || true
+            if [ -e /dev/usb-ffs/mtp/ep1 ]; then
+                log_kmsg "UDC bind failed; retrying ffs.mtp only..."
+                rm -f "${GADGET}/configs/b.1/f2" 2>/dev/null || true
+            else
+                log_kmsg "UDC bind failed; retrying ffs.adb only..."
+                rm -f "${GADGET}/configs/b.1/f1" 2>/dev/null || true
+            fi
             echo "${UDC}" > "${GADGET}/UDC" 2>>/tmp/udc_bind.err || true
         fi
     fi
 
-    # Self-check: ensure USB reaches 'configured' within 15s, else save logs to RAM/eMMC and reboot normal
+    # Self-check: ensure USB reaches 'configured' within 15s, else save logs to RAM/pstore and reboot loader
     usb_ready=0
     j=0
     while [ $j -lt 30 ]; do
@@ -201,16 +215,16 @@ if [ -n "${UDC}" ]; then
         log_kmsg "UDC ${UDC} configured; MTP + Root ADB ready"
         flush_diag_logs "usb-configured"
     else
-        log_kmsg "ERROR: UDC ${UDC} did not reach configured state in 15s (state=$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)); saving logs and rebooting normal"
+        log_kmsg "ERROR: UDC ${UDC} did not reach configured state in 15s (state=$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)); saving logs and rebooting loader"
         dump_logs_to_kmsg
         flush_diag_logs "usb-timeout"
-        /usr/bin/rescue-ctl reboot normal 2>/dev/null || /bin/busybox reboot -f
+        /usr/bin/rescue-ctl reboot loader 2>/dev/null || /bin/busybox reboot -f
     fi
 else
-    log_kmsg "ERROR: No UDC found in /sys/class/udc; saving logs and rebooting normal"
+    log_kmsg "ERROR: No UDC found in /sys/class/udc; saving logs and rebooting loader"
     dump_logs_to_kmsg
     flush_diag_logs "no-udc"
-    /usr/bin/rescue-ctl reboot normal 2>/dev/null || /bin/busybox reboot -f
+    /usr/bin/rescue-ctl reboot loader 2>/dev/null || /bin/busybox reboot -f
 fi
 
 # Supervise daemons cleanly

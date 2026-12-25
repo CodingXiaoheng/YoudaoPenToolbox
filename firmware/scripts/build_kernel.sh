@@ -48,6 +48,9 @@ if [ ! -s "${BUILD}/.config" ] || [ "${FORCE_KERNEL_CONFIG:-0}" = "1" ]; then
         --enable INET \
         --enable CONFIGFS_FS \
         --enable DEBUG_FS \
+        --enable DEVMEM \
+        --disable STRICT_DEVMEM \
+        --disable IO_STRICT_DEVMEM \
         --enable PSTORE \
         --enable PSTORE_CONSOLE \
         --enable PSTORE_PMSG \
@@ -89,6 +92,8 @@ fi
 
 # Assert critical rescue kernel config flags
 grep -qx "# CONFIG_CPU_FREQ is not set" "${BUILD}/.config"
+grep -qx "CONFIG_DEVMEM=y" "${BUILD}/.config"
+grep -qx "# CONFIG_STRICT_DEVMEM is not set" "${BUILD}/.config"
 for sym in PSTORE_RAM PSTORE_PMSG USB_ROLE_SWITCH USB_CONFIGFS_F_FS DW_WATCHDOG; do
     grep -qx "CONFIG_${sym}=y" "${BUILD}/.config" || {
         echo "ERROR: CONFIG_${sym}=y missing after olddefconfig" >&2

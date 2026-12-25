@@ -381,3 +381,41 @@ fn elf_rpath_patcher_injects_runpath_with_note_reuse() {
         assert!(patched.windows(runpath.len()).any(|w| w == runpath.as_bytes()));
     }
 }
+
+#[test]
+fn detects_live_x6p_melon_v10_platform_identity() {
+    let tmp = TempDir::new("pm_x6p_v10");
+    fs::create_dir_all(tmp.path().join("run")).unwrap();
+    fs::create_dir_all(tmp.path().join("userdata/miniapp/data/mini_app/pkg")).unwrap();
+    fs::create_dir_all(tmp.path().join("userdisk/secondary/miniapp/data/mini_app/pkg")).unwrap();
+    fs::write(
+        tmp.path().join("userdata/miniapp/data/mini_app/pkg/packages.json"),
+        r#"{"packages":[]}"#,
+    )
+    .unwrap();
+    fs::write(
+        tmp.path().join("run/rescue_device.json"),
+        r#"{
+            "soc_compatible": "rk3562",
+            "detected_board_model": "Rockchip RK3562 MELON LP4 V10 Board",
+            "detected_board_compatible": ["rockchip,rk3562-melon-v10", "rockchip,rk3562"]
+        }"#,
+    )
+    .unwrap();
+    let layout = PenLayout::detect(Some(tmp.path())).unwrap();
+    assert_eq!(layout.platform_id, "melon_pro_platform");
+    assert!(layout.is_two_tier);
+
+    // Also test matching solely from board model string (no compatible list)
+    fs::write(
+        tmp.path().join("run/rescue_device.json"),
+        r#"{
+            "soc_compatible": "rk3562",
+            "detected_board_model": "Rockchip RK3562 MELON LP4 V10 Board",
+            "detected_board_compatible": []
+        }"#,
+    )
+    .unwrap();
+    let layout_model_only = PenLayout::detect(Some(tmp.path())).unwrap();
+    assert_eq!(layout_model_only.platform_id, "melon_pro_platform");
+}

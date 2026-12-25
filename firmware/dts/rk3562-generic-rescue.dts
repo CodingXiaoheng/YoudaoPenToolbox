@@ -52,11 +52,16 @@
 };
 
 &rng {
-	status = "okay";
+	status = "disabled";
 };
 
 &wdt {
 	status = "okay";
+};
+
+&reboot_mode {
+	mode-panic = <BOOT_BL_DOWNLOAD>;
+	mode-watchdog = <BOOT_BL_DOWNLOAD>;
 };
 
 &sdhci {
@@ -122,6 +127,9 @@
 };
 
 &u2phy_otg {
+	/delete-property/ vbus-supply;
+	rockchip,vbus-always-on;
+	rockchip,dis-u2-susphy;
 	status = "okay";
 };
 

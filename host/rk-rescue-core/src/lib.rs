@@ -89,7 +89,7 @@ pub fn stage_maskrom_upload(
         ),
     });
     rockusb::maskrom_download(handle, 0x0471, &usb471)?;
-    thread::sleep(Duration::from_millis(500));
+    thread::sleep(Duration::from_millis(1000));
 
     on_progress(BootProgress {
         percent: 50,
@@ -269,7 +269,7 @@ pub fn boot_to_rescue(
                 });
                 let mut handle = usb::open_device(&dev)?;
                 rockusb::maskrom_download(&mut *handle, 0x0471, &usb471)?;
-                thread::sleep(Duration::from_millis(500));
+                thread::sleep(Duration::from_millis(1000));
 
                 on_progress(BootProgress {
                     percent: 50,

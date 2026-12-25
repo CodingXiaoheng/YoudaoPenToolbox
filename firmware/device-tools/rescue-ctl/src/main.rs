@@ -4,6 +4,8 @@ use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::FileExt;
+#[cfg(target_arch = "aarch64")]
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,6 +56,7 @@ fn main() {
 
     let res = match cmd {
         "probe" => cmd_probe(),
+        "fixup-usb" => cmd_fixup_usb(),
         "reboot" => {
             let mode = args.get(2).map(|s| s.as_str()).unwrap_or("normal");
             cmd_reboot(mode)
@@ -69,7 +72,7 @@ fn main() {
             cmd_switch_slot(slot)
         }
         _ => {
-            eprintln!("Usage: rescue-ctl <probe|reboot [normal|loader|recovery|fastboot]|remount [rw|ro] [part|all]|slot-info|switch-slot [a|b]>");
+            eprintln!("Usage: rescue-ctl <probe|fixup-usb|reboot [normal|loader|recovery|fastboot]|remount [rw|ro] [part|all]|slot-info|switch-slot [a|b]>");
             std::process::exit(2);
         }
     };
@@ -415,6 +418,112 @@ fn is_writable_fstype(fstype: &str) -> bool {
     matches!(fstype, "ext4" | "f2fs" | "vfat" | "exfat")
 }
 
+#[cfg(target_arch = "aarch64")]
+fn cmd_fixup_usb() -> Result<(), String> {
+    let soc_compats = read_dt_strings(Path::new("/proc/device-tree/compatible"));
+    if !soc_compats.iter().any(|s| s.contains("rk3562")) {
+        println!("[rescue-ctl] fixup-usb: non-rk3562 SoC, skipping");
+        return Ok(());
+    }
+
+    const PAGE_SIZE: usize = 4096;
+    const USBPHY_GRF_BASE: usize = 0xff09_0000;
+    const PERI_GRF_BASE: usize = 0xff04_0000;
+
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_SYNC)
+        .open("/dev/mem")
+        .map_err(|e| format!("open /dev/mem: {e}"))?;
+    let fd = file.as_raw_fd();
+
+    let map_page = |phys: usize| -> Result<*mut u8, String> {
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                PAGE_SIZE,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd,
+                phys as libc::off_t,
+            )
+        };
+        if ptr == libc::MAP_FAILED {
+            Err(format!(
+                "mmap /dev/mem @ 0x{phys:08x}: {}",
+                std::io::Error::last_os_error()
+            ))
+        } else {
+            Ok(ptr as *mut u8)
+        }
+    };
+
+    let usbphy_grf = map_page(USBPHY_GRF_BASE)?;
+    let peri_grf = match map_page(PERI_GRF_BASE) {
+        Ok(p) => p,
+        Err(e) => {
+            unsafe { libc::munmap(usbphy_grf as *mut libc::c_void, PAGE_SIZE) };
+            return Err(e);
+        }
+    };
+
+    let (before_100, before_108, before_120, before_p090, before_p094, after_100, after_108, after_120);
+    unsafe {
+        let u100 = usbphy_grf.add(0x100) as *mut u32;
+        let u108 = usbphy_grf.add(0x108) as *mut u32;
+        let u120 = usbphy_grf.add(0x120) as *mut u32;
+        let p090 = peri_grf.add(0x090) as *mut u32;
+        let p094 = peri_grf.add(0x094) as *mut u32;
+
+        before_100 = std::ptr::read_volatile(u100);
+        before_108 = std::ptr::read_volatile(u108);
+        before_120 = std::ptr::read_volatile(u120);
+        before_p090 = std::ptr::read_volatile(p090);
+        before_p094 = std::ptr::read_volatile(p094);
+
+        // Force bvalid_grf_sel = 3 (utmi_bvalid = 1) and keep OTG PHY awake in peripheral mode
+        std::ptr::write_volatile(u108, 0xc000_c000);
+        std::ptr::write_volatile(u100, 0x07ff_0600);
+        // Force PERI_GRF peripheral VBUS/BVALID/IDDIG & disable USB3 PIPE3 port
+        std::ptr::write_volatile(p090, 0x400f_400f);
+        std::ptr::write_volatile(p094, 0x0080_0000);
+
+        // Wait for RK3562 10ms hardware debounce filters (0xff090138 / 0xff09013c) to settle
+        std::thread::sleep(std::time::Duration::from_millis(30));
+
+        after_100 = std::ptr::read_volatile(u100);
+        after_108 = std::ptr::read_volatile(u108);
+        after_120 = std::ptr::read_volatile(u120);
+
+        libc::munmap(peri_grf as *mut libc::c_void, PAGE_SIZE);
+        libc::munmap(usbphy_grf as *mut libc::c_void, PAGE_SIZE);
+    }
+
+    println!(
+        "[rescue-ctl] fixup-usb (rk3562): before u100=0x{before_100:08x} u108=0x{before_108:08x} u120=0x{before_120:08x} (bvalid={} iddig={}) p090=0x{before_p090:08x} p094=0x{before_p094:08x}",
+        (before_120 >> 9) & 1,
+        (before_120 >> 6) & 1,
+    );
+    println!(
+        "[rescue-ctl] fixup-usb (rk3562): after  u100=0x{after_100:08x} u108=0x{after_108:08x} u120=0x{after_120:08x} (bvalid={} iddig={})",
+        (after_120 >> 9) & 1,
+        (after_120 >> 6) & 1,
+    );
+    Ok(())
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn cmd_fixup_usb() -> Result<(), String> {
+    let soc_compats = read_dt_strings(Path::new("/proc/device-tree/compatible"));
+    if !soc_compats.iter().any(|s| s.contains("rk3562")) {
+        println!("[rescue-ctl] fixup-usb: non-rk3562 SoC, skipping");
+    } else {
+        println!("[rescue-ctl] fixup-usb: skipped on non-aarch64 build");
+    }
+    Ok(())
+}
+
 fn cmd_probe() -> Result<(), String> {
     let soc_compats = read_dt_strings(Path::new("/proc/device-tree/compatible"));
     let soc_short = soc_compats
@@ -571,8 +680,12 @@ fn cmd_probe() -> Result<(), String> {
             }
         }
 
-        // Read-only fallback (for squashfs/erofs or ro-only ext4 images)
-        let opts = if part.fstype == "ext4" { Some("noload") } else { None };
+        // Read-only fallback (for squashfs/erofs or ro-only ext4/f2fs images)
+        let opts = match part.fstype.as_str() {
+            "ext4" => Some("noload"),
+            "f2fs" => Some("norecovery"),
+            _ => None,
+        };
         if mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, opts).is_ok()
             || mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, None).is_ok()
         {
@@ -688,8 +801,111 @@ fn unmount_all_rescue() {
     unsafe { libc::sync() };
 }
 
+#[cfg(target_arch = "aarch64")]
+fn try_rk3562_warm_reboot(mode: &str) {
+    let soc_compats = read_dt_strings(Path::new("/proc/device-tree/compatible"));
+    if !soc_compats.iter().any(|s| s.contains("rk3562")) {
+        return;
+    }
+    let boot_magic: u32 = match mode {
+        "loader" | "bootloader" => 0x5242_c301,
+        "recovery" => 0x5242_c303,
+        "fastboot" => 0x5242_c309,
+        _ => return,
+    };
+
+    // Allow adbd to flush any shell exit/status packet before resetting the SoC
+    std::thread::sleep(std::time::Duration::from_millis(120));
+
+    // Stop busybox watchdog daemon so it cannot pet WDTNS after we arm it
+    let _ = Command::new("/bin/killall").args(["-9", "watchdog"]).status();
+
+    let Ok(file) = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_SYNC)
+        .open("/dev/mem")
+    else {
+        return;
+    };
+    let fd = file.as_raw_fd();
+    const PAGE_SIZE: usize = 4096;
+    let map_page = |phys: usize| -> Option<*mut u8> {
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                PAGE_SIZE,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd,
+                phys as libc::off_t,
+            )
+        };
+        if ptr == libc::MAP_FAILED {
+            None
+        } else {
+            Some(ptr as *mut u8)
+        }
+    };
+
+    let Some(pmu_grf) = map_page(0xff01_0000) else {
+        return;
+    };
+    let Some(sys_sgrf) = map_page(0xff02_0000) else {
+        unsafe { libc::munmap(pmu_grf as *mut libc::c_void, PAGE_SIZE) };
+        return;
+    };
+    let Some(top_cru) = map_page(0xff10_0000) else {
+        unsafe {
+            libc::munmap(sys_sgrf as *mut libc::c_void, PAGE_SIZE);
+            libc::munmap(pmu_grf as *mut libc::c_void, PAGE_SIZE);
+        }
+        return;
+    };
+    let Some(wdtns) = map_page(0xffa6_0000) else {
+        unsafe {
+            libc::munmap(top_cru as *mut libc::c_void, PAGE_SIZE);
+            libc::munmap(sys_sgrf as *mut libc::c_void, PAGE_SIZE);
+            libc::munmap(pmu_grf as *mut libc::c_void, PAGE_SIZE);
+        }
+        return;
+    };
+
+    // Route WDTNS (0xffa60000) to Second Global Reset via SYS_SGRF (0xff020040 = 0x00020002)
+    // so PMU_GRF OS_REG0 (0xff010220) survives reset and BootROM/Loader enters the requested mode.
+    // Proven on live RK3562 (Youdao X6P); CRU_GLB_SRST_FST wipes 0xff010220.
+    unsafe {
+        std::ptr::write_volatile(pmu_grf.add(0x220) as *mut u32, boot_magic);
+        std::ptr::write_volatile(top_cru.add(0x358) as *mut u32, 0x0003_0000);
+        std::ptr::write_volatile(top_cru.add(0x458) as *mut u32, 0x0003_0000);
+        std::ptr::write_volatile(sys_sgrf.add(0x0a4) as *mut u32, 0x0003_0000);
+        std::ptr::write_volatile(sys_sgrf.add(0x040) as *mut u32, 0x0002_0002);
+        std::ptr::write_volatile(wdtns.add(0x004) as *mut u32, 0x0000_0000);
+        std::ptr::write_volatile(wdtns.add(0x000) as *mut u32, 0x0000_001d);
+        std::ptr::write_volatile(wdtns.add(0x00c) as *mut u32, 0x0000_0076);
+        std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    unsafe {
+        // Fallback: CRU_GLB_SRST_SND (preserves PMU_GRF OS_REG0)
+        std::ptr::write_volatile(top_cru.add(0x618) as *mut u32, 0x0000_eca8);
+        std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    unsafe {
+        libc::munmap(wdtns as *mut libc::c_void, PAGE_SIZE);
+        libc::munmap(top_cru as *mut libc::c_void, PAGE_SIZE);
+        libc::munmap(sys_sgrf as *mut libc::c_void, PAGE_SIZE);
+        libc::munmap(pmu_grf as *mut libc::c_void, PAGE_SIZE);
+    }
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn try_rk3562_warm_reboot(_mode: &str) {}
+
 fn cmd_reboot(mode: &str) -> Result<(), String> {
     unmount_all_rescue();
+    try_rk3562_warm_reboot(mode);
     const LINUX_REBOOT_MAGIC1: libc::c_long = 0xfee1dead_u32 as i32 as libc::c_long;
     const LINUX_REBOOT_MAGIC2: libc::c_long = 672274793;
     const LINUX_REBOOT_CMD_RESTART: libc::c_long = 0x01234567;
@@ -734,20 +950,63 @@ fn cmd_remount(mode: &str, target: &str) -> Result<(), String> {
     let mut state: RescueDeviceState = serde_json::from_str(&text).map_err(|e| e.to_string())?;
 
     let mut matched = 0;
+    let mut skipped_ro = 0;
     for part in &mut state.partitions {
         if target != "all" && part.name != target {
             continue;
         }
         let Some(ref mnt) = part.mount_point else { continue };
+        if !ro && !is_writable_fstype(&part.fstype) {
+            if target == "all" {
+                eprintln!("[rescue-ctl] Skipping read-only filesystem {} ({})", part.name, part.fstype);
+                skipped_ro += 1;
+                continue;
+            }
+            return Err(format!("partition '{}' has read-only filesystem '{}'", part.name, part.fstype));
+        }
         matched += 1;
         let dev_path = format!("/dev/{}", part.dev_name);
         let flags = libc::MS_REMOUNT | if ro { libc::MS_RDONLY } else { 0 };
+        let ro_opts = match part.fstype.as_str() {
+            "ext4" => Some("noload"),
+            "f2fs" => Some("norecovery"),
+            _ => None,
+        };
         if let Err(remount_err) = mount_fs(&dev_path, mnt, &part.fstype, flags, None) {
             unsafe { libc::sync() };
             let c_m = CString::new(mnt.as_str()).unwrap();
             let u_rc = unsafe { libc::umount2(c_m.as_ptr(), 0) };
             let fresh_flags = if ro { libc::MS_RDONLY } else { 0 };
-            if u_rc != 0 || mount_fs(&dev_path, mnt, &part.fstype, fresh_flags, None).is_err() {
+            let fresh_ok = if u_rc != 0 {
+                false
+            } else if ro {
+                (ro_opts.is_some()
+                    && mount_fs(&dev_path, mnt, &part.fstype, fresh_flags, ro_opts).is_ok())
+                    || mount_fs(&dev_path, mnt, &part.fstype, fresh_flags, None).is_ok()
+            } else if mount_fs(&dev_path, mnt, &part.fstype, fresh_flags, None).is_ok() {
+                true
+            } else if part.fstype == "ext4" && Path::new("/sbin/e2fsck").exists() {
+                let _ = Command::new("/sbin/e2fsck").args(["-p", &dev_path]).status();
+                mount_fs(&dev_path, mnt, &part.fstype, fresh_flags, None).is_ok()
+            } else {
+                false
+            };
+
+            if !fresh_ok {
+                if !ro {
+                    let restored = (ro_opts.is_some()
+                        && mount_fs(&dev_path, mnt, &part.fstype, libc::MS_RDONLY, ro_opts).is_ok())
+                        || mount_fs(&dev_path, mnt, &part.fstype, libc::MS_RDONLY, None).is_ok();
+                    if restored {
+                        part.mount_mode = Some("ro".to_string());
+                    }
+                    if target == "all" {
+                        eprintln!(
+                            "[rescue-ctl] WARN: remount {mnt} ({dev_path}) as rw failed ({remount_err}); kept ro"
+                        );
+                        continue;
+                    }
+                }
                 return Err(format!("remount {mnt} as {mode}: {remount_err}"));
             }
         }
@@ -755,6 +1014,9 @@ fn cmd_remount(mode: &str, target: &str) -> Result<(), String> {
         println!("Remounted {mnt} ({dev_path}) -> {mode}");
     }
     if matched == 0 {
+        if skipped_ro > 0 {
+            return Err("No writable mounted partitions found (only read-only filesystems)".to_string());
+        }
         return Err(format!("No mounted partition matching '{target}'"));
     }
     if let Ok(updated) = serde_json::to_string_pretty(&state) {

@@ -3,6 +3,6 @@
   "display_name": "有道词典笔 X6 Pro 64位版 (RK3562)",
   "soc": "rk3562",
   "extends": "generic-rk3562",
-  "board_compatibles": ["rockchip,rk3562-melon-pro", "rockchip,rk3562-melon"],
+  "board_compatibles": ["rockchip,rk3562-melon-pro", "rockchip,rk3562-melon-v10", "rockchip,rk3562-melon"],
   "notes": "Board profile overlay for Youdao X6 Pro 64-bit RK3562 edition (melon_pro_platform). Inherits generic-rk3562 payloads."
 }
