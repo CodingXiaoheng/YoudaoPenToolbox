@@ -591,7 +591,7 @@ export class RescueService {
     }
 
     const pickDirCmd =
-      'for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d "$d" ] && mkdir -p "$d/.pentoolbox_tmp" 2>/dev/null && [ -w "$d/.pentoolbox_tmp" ]; then printf \'%s\\n\' "$d/.pentoolbox_tmp"; exit 0; fi; done; exit 1';
+      'for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d "$d" ] && mkdir -p "$d/.pentoolbox_tmp" 2>/dev/null && [ -w "$d/.pentoolbox_tmp" ]; then printf \'%s\\n\' "$d/.pentoolbox_tmp"; exit 0; fi; done; rescue-ctl remount rw all >/dev/null 2>&1 || true; for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d "$d" ] && mkdir -p "$d/.pentoolbox_tmp" 2>/dev/null && [ -w "$d/.pentoolbox_tmp" ]; then printf \'%s\\n\' "$d/.pentoolbox_tmp"; exit 0; fi; done; exit 1';
     const stageDir = (await adb.shell(pickDirCmd)).trim();
     if (!stageDir.startsWith('/')) {
       throw new Error('救援设备上未找到可写临时目录');

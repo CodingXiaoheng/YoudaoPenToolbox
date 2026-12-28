@@ -878,51 +878,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _transferState.value = TransferProgressState("上传 ${pkg.appName}", 0, pkg.fileSize, 0)
                 RescueForegroundService.update(app, "安装 ${pkg.appName}", "正在上传安装包...", 0, true)
 
-                val uploadRes = usbManager.withOpenedDevice<String>(usbManager.mtpMutex, true) { conn, raw, _ ->
-                    val fd = conn.fileDescriptor
-                    val roots = NativeBridge.parseEntries(
-                        NativeBridge.nativeMtpListChildren(fd, raw, NativeBridge.STORAGE_PARTS_ID, NativeBridge.ROOT_PARENT_HANDLE)
-                    ).getOrElse { return@withOpenedDevice Result.failure(it) }
-
-                    val part = roots.firstOrNull { it.isDir && it.name == "userdisk" && !it.readOnly }
-                        ?: roots.firstOrNull { it.isDir && it.name == "userdata" && !it.readOnly }
-                        ?: return@withOpenedDevice Result.failure(Exception("未找到可写的 userdisk / userdata 分区"))
-
-                    val children = NativeBridge.parseEntries(
-                        NativeBridge.nativeMtpListChildren(fd, raw, NativeBridge.STORAGE_PARTS_ID, part.handle)
-                    ).getOrDefault(emptyList())
-                    val tmpName = ".pentoolbox_tmp"
-                    val tmpHandle = children.firstOrNull { it.isDir && it.name == tmpName }?.handle
-                        ?: NativeBridge.parseHandle(
-                            NativeBridge.nativeMtpMkdir(fd, raw, NativeBridge.STORAGE_PARTS_ID, part.handle, tmpName)
+                val doMtpUpload: suspend () -> Result<String> = {
+                    usbManager.withOpenedDevice<String>(usbManager.mtpMutex, true) { conn, raw, _ ->
+                        val fd = conn.fileDescriptor
+                        val roots = NativeBridge.parseEntries(
+                            NativeBridge.nativeMtpListChildren(fd, raw, NativeBridge.STORAGE_PARTS_ID, NativeBridge.ROOT_PARENT_HANDLE)
                         ).getOrElse { return@withOpenedDevice Result.failure(it) }
 
-                    val pfd = app.contentResolver.openFileDescriptor(uri, "r")
-                        ?: return@withOpenedDevice Result.failure(Exception("无法读取所选 AMR 文件"))
-                    val inFd = pfd.detachFd()
-                    var lastUi = 0L
-                    val cb = object : TransferProgressCallback {
-                        override fun onProgress(transferred: Long, total: Long) {
-                            val now = System.currentTimeMillis()
-                            if (now - lastUi < 120L && transferred < total) return
-                            lastUi = now
-                            val elapsedSec = ((now - startMs).coerceAtLeast(1L)) / 1000.0
-                            val speed = (transferred / elapsedSec).toLong()
-                            _transferState.value = TransferProgressState("上传 ${pkg.appName}", transferred, total, speed)
+                        val part = roots.firstOrNull { it.isDir && it.name == "userdisk" && !it.readOnly }
+                            ?: roots.firstOrNull { it.isDir && it.name == "userdata" && !it.readOnly }
+                            ?: return@withOpenedDevice Result.failure(Exception("NO_WRITABLE_PART"))
+
+                        val children = NativeBridge.parseEntries(
+                            NativeBridge.nativeMtpListChildren(fd, raw, NativeBridge.STORAGE_PARTS_ID, part.handle)
+                        ).getOrDefault(emptyList())
+                        val tmpName = ".pentoolbox_tmp"
+                        val tmpHandle = children.firstOrNull { it.isDir && it.name == tmpName }?.handle
+                            ?: NativeBridge.parseHandle(
+                                NativeBridge.nativeMtpMkdir(fd, raw, NativeBridge.STORAGE_PARTS_ID, part.handle, tmpName)
+                            ).getOrElse { return@withOpenedDevice Result.failure(it) }
+
+                        val pfd = app.contentResolver.openFileDescriptor(uri, "r")
+                            ?: return@withOpenedDevice Result.failure(Exception("无法读取所选 AMR 文件"))
+                        val inFd = pfd.detachFd()
+                        var lastUi = 0L
+                        val cb = object : TransferProgressCallback {
+                            override fun onProgress(transferred: Long, total: Long) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastUi < 120L && transferred < total) return
+                                lastUi = now
+                                val elapsedSec = ((now - startMs).coerceAtLeast(1L)) / 1000.0
+                                val speed = (transferred / elapsedSec).toLong()
+                                _transferState.value = TransferProgressState("上传 ${pkg.appName}", transferred, total, speed)
+                            }
+                        }
+                        NativeBridge.parseHandle(
+                            NativeBridge.nativeMtpUploadFromFd(
+                                fd,
+                                raw,
+                                NativeBridge.STORAGE_PARTS_ID,
+                                tmpHandle,
+                                safeFileName,
+                                pkg.fileSize,
+                                inFd,
+                                cb,
+                            )
+                        ).map { "/mnt/rescue_root/${part.name}/$tmpName/$safeFileName" }
+                    }
+                }
+
+                var uploadRes = doMtpUpload()
+                if (uploadRes.exceptionOrNull()?.message == "NO_WRITABLE_PART") {
+                    usbManager.withOpenedDevice(usbManager.adbMutex, true) { adbConn, adbRaw, _ ->
+                        NativeBridge.parseStringData(
+                            NativeBridge.nativeAdbShell(adbConn.fileDescriptor, adbRaw, "rescue-ctl remount rw all")
+                        )
+                    }
+                    uploadRes = doMtpUpload().let { retry ->
+                        if (retry.exceptionOrNull()?.message == "NO_WRITABLE_PART") {
+                            Result.failure(Exception("未找到可写的 userdisk / userdata 分区"))
+                        } else {
+                            retry
                         }
                     }
-                    NativeBridge.parseHandle(
-                        NativeBridge.nativeMtpUploadFromFd(
-                            fd,
-                            raw,
-                            NativeBridge.STORAGE_PARTS_ID,
-                            tmpHandle,
-                            safeFileName,
-                            pkg.fileSize,
-                            inFd,
-                            cb,
-                        )
-                    ).map { "/mnt/rescue_root/${part.name}/$tmpName/$safeFileName" }
                 }
 
                 if (uploadRes.isFailure) {

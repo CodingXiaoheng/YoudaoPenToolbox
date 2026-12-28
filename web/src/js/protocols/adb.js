@@ -342,14 +342,10 @@ export class AdbClient {
     const hdr = buildAdbHeader(cmd, arg0, arg1, payload);
     await withTimeout(this.handle.bulkWrite(this.epOut, hdr), timeoutMs, 'ADB 发送包头');
     if (payload.length > 0) {
+      // ADB framing is exact-length (`data_length` in header); do NOT append a trailing ZLP
+      // when payload is a multiple of wMaxPacketSize (e.g. 4096B chunks), or FunctionFS adbd
+      // can leave an unsolicited 0-byte packet queued ahead of the next 24-byte header read.
       await withTimeout(this.handle.bulkWrite(this.epOut, payload), timeoutMs, 'ADB 发送载荷');
-      if (payload.length % this.epOutPacketSize === 0) {
-        try {
-          await withTimeout(this.handle.bulkWrite(this.epOut, new Uint8Array(0)), timeoutMs, 'ADB 发送 ZLP');
-        } catch {
-          // ignore optional ZLP quirks
-        }
-      }
     }
   }
 

@@ -97,21 +97,32 @@ fn strip_trailing_slashes(p: &str) -> String {
     }
 }
 
+fn format_fs_write_err(action: &str, path: &Path, e: std::io::Error) -> String {
+    if e.raw_os_error() == Some(30) {
+        format!(
+            "{action} {} 失败: 目标分区当前为只读挂载 (EROFS)，请先执行 `rescue-ctl remount rw all` 后重试",
+            path.display()
+        )
+    } else {
+        format!("{action} {} 失败: {e}", path.display())
+    }
+}
+
 fn write_file_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
-            .map_err(|e| format!("创建目录 {} 失败: {e}", parent.display()))?;
+            .map_err(|e| format_fs_write_err("创建目录", parent, e))?;
     }
     let tmp = path.with_extension(format!("json.tmp.{}", std::process::id()));
     {
         let mut f = File::create(&tmp)
-            .map_err(|e| format!("创建临时文件 {} 失败: {e}", tmp.display()))?;
+            .map_err(|e| format_fs_write_err("创建临时文件", &tmp, e))?;
         f.write_all(content)
-            .map_err(|e| format!("写入 {} 失败: {e}", tmp.display()))?;
+            .map_err(|e| format_fs_write_err("写入", &tmp, e))?;
         let _ = f.flush();
         let _ = f.sync_all();
     }
-    fs::rename(&tmp, path).map_err(|e| format!("原子替换 {} 失败: {e}", path.display()))
+    fs::rename(&tmp, path).map_err(|e| format_fs_write_err("原子替换", path, e))
 }
 
 fn load_registry_value(reg_path: &Path) -> Result<Value, String> {
@@ -165,9 +176,14 @@ fn eval_add_desktop(props: Option<&Value>, platform_id: &str, default_val: bool)
         if let Some(b) = obj.get(platform_id).and_then(|v| v.as_bool()) {
             return b;
         }
-        // Fallback keys for compatible platforms
-        for fb in ["almond_platform", "popcorn_platform", "y02_1_platform", "x3s_platform"] {
-            if let Some(b) = obj.get(fb).and_then(|v| v.as_bool()) {
+        // Fallback keys for compatible platforms (note: stock X6P packages.json uses `melon_platform`)
+        let fallbacks: &[&str] = if platform_id == "melon_pro_platform" {
+            &["melon_platform", "melon_pro_platform", "olive_platform", "popcorn_platform", "almond_platform"]
+        } else {
+            &["melon_platform", "melon_pro_platform", "olive_platform", "almond_platform", "popcorn_platform", "y02_1_platform", "x3s_platform"]
+        };
+        for fb in fallbacks {
+            if let Some(b) = obj.get(*fb).and_then(|v| v.as_bool()) {
                 return b;
             }
         }
@@ -204,7 +220,7 @@ fn resolve_pkg_host_dir(layout: &PenLayout, appid: &str, install_path_runtime: &
 
 fn resolve_icon_host_path(pkg_dir: &Path, props: Option<&Value>, raw_icon: &str, platform_id: &str) -> Option<PathBuf> {
     if let Some(icons) = props.and_then(|p| p.get("Icons")).and_then(|v| v.as_object()) {
-        for key in [platform_id, "almond_platform", "popcorn_platform", "default"] {
+        for key in [platform_id, "melon_platform", "melon_pro_platform", "olive_platform", "almond_platform", "popcorn_platform", "default"] {
             if let Some(rel) = icons.get(key).and_then(|v| v.as_str()) {
                 if !rel.is_empty() {
                     let p = if rel.starts_with('/') {
@@ -460,7 +476,7 @@ pub fn install_amr(
 
     let pkg_root_host = layout.install_pkg_root_host();
     fs::create_dir_all(&pkg_root_host)
-        .map_err(|e| format!("创建包根目录 {} 失败: {e}", pkg_root_host.display()))?;
+        .map_err(|e| format_fs_write_err("创建包根目录", &pkg_root_host, e))?;
 
     let seq = INSTALL_SEQ.fetch_add(1, Ordering::Relaxed);
     let stage_dir = pkg_root_host.join(format!(".installing_{}_{}", std::process::id(), seq));

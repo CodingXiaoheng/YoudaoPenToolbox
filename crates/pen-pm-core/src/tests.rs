@@ -383,14 +383,15 @@ fn elf_rpath_patcher_injects_runpath_with_note_reuse() {
 }
 
 #[test]
-fn detects_live_x6p_melon_v10_platform_identity() {
+fn detects_live_x6p_melon_v10_single_tier_layout_and_fallbacks() {
     let tmp = TempDir::new("pm_x6p_v10");
     fs::create_dir_all(tmp.path().join("run")).unwrap();
-    fs::create_dir_all(tmp.path().join("userdata/miniapp/data/mini_app/pkg")).unwrap();
-    fs::create_dir_all(tmp.path().join("userdisk/secondary/miniapp/data/mini_app/pkg")).unwrap();
+    fs::create_dir_all(tmp.path().join("system_b/etc")).unwrap();
+    fs::create_dir_all(tmp.path().join("userdata/cfg")).unwrap();
+    fs::create_dir_all(tmp.path().join("userdisk/miniapp/data/mini_app/pkg")).unwrap();
     fs::write(
-        tmp.path().join("userdata/miniapp/data/mini_app/pkg/packages.json"),
-        r#"{"packages":[]}"#,
+        tmp.path().join("userdisk/miniapp/data/mini_app/pkg/packages.json"),
+        r#"{"packages":[{"appid":"8001680085293935","name":"桌面模式","version":"2.3.5","flag":0,"b":false,"installPath":"/userdisk/miniapp/data/mini_app/pkg/8001680085293935/a/","props":{"addDesktop":{"almond_platform":false,"melon_platform":true}}}]}"#,
     )
     .unwrap();
     fs::write(
@@ -404,7 +405,33 @@ fn detects_live_x6p_melon_v10_platform_identity() {
     .unwrap();
     let layout = PenLayout::detect(Some(tmp.path())).unwrap();
     assert_eq!(layout.platform_id, "melon_pro_platform");
-    assert!(layout.is_two_tier);
+    assert!(!layout.is_two_tier);
+    assert_eq!(
+        layout.writable_registry_runtime,
+        "/userdisk/miniapp/data/mini_app/pkg/packages.json"
+    );
+    let listed = list_installed_packages(&layout, false, false).unwrap();
+    assert!(listed.apps.iter().find(|a| a.appid == "8001680085293935").unwrap().show_on_desktop);
+
+    // Verify `libs/arm64-melon_pro` is preferred over `libs/arm64`
+    let mut fake_so = vec![0u8; 64];
+    fake_so[0..4].copy_from_slice(b"\x7fELF");
+    fake_so[4] = 2;
+    fake_so[5] = 1;
+    fake_so[18..20].copy_from_slice(&183u16.to_le_bytes());
+    let amr = tmp.path().join("x6p_demo.amr");
+    build_amr(
+        &amr,
+        json!({"appid": "org.openpen.x6p.demo", "appName": "X6P测试", "version": "1.0.0"}),
+        &[
+            ("app.js", b"1"),
+            ("libs/arm64-melon_pro/libjsapi_x6p.so", &fake_so),
+            ("libs/arm64/libjsapi_x6p.so", &fake_so),
+        ],
+    );
+    let (res, code) = install_amr(&layout, &amr, false).unwrap();
+    assert_eq!(code, 0);
+    assert_eq!(res.arch_libs_selected.as_deref(), Some("arm64-melon_pro"));
 
     // Also test matching solely from board model string (no compatible list)
     fs::write(
@@ -418,4 +445,10 @@ fn detects_live_x6p_melon_v10_platform_identity() {
     .unwrap();
     let layout_model_only = PenLayout::detect(Some(tmp.path())).unwrap();
     assert_eq!(layout_model_only.platform_id, "melon_pro_platform");
+
+    // Fallback via system_b/etc/asound.conf.VMelonPro when rescue_device.json has no board info
+    fs::remove_file(tmp.path().join("run/rescue_device.json")).unwrap();
+    fs::write(tmp.path().join("system_b/etc/asound.conf.VMelonPro"), "").unwrap();
+    let layout_marker = PenLayout::detect(Some(tmp.path())).unwrap();
+    assert_eq!(layout_marker.platform_id, "melon_pro_platform");
 }

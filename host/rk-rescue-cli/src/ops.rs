@@ -297,51 +297,57 @@ pub(crate) fn install_amr_on_device(
         .map_err(|e| format!("stat {}: {e}", local_path.display()))?
         .len();
 
-    let remote_amr = match MtpClient::connect(dev) {
-        Ok(mut mtp) => {
-            let root_entries = mtp.list_children(STORAGE_PARTS_ID, ROOT_PARENT)?;
-            let part = root_entries
-                .iter()
-                .find(|e| e.is_dir && e.name == "userdisk" && !e.read_only)
-                .or_else(|| {
-                    root_entries
-                        .iter()
-                        .find(|e| e.is_dir && e.name == "userdata" && !e.read_only)
-                })
-                .ok_or_else(|| {
-                    "No writable userdisk/userdata partition found on rescue device".to_string()
-                })?;
+    let try_mtp_upload = || -> Result<String, String> {
+        let mut mtp = MtpClient::connect(dev)?;
+        let root_entries = mtp.list_children(STORAGE_PARTS_ID, ROOT_PARENT)?;
+        let part = root_entries
+            .iter()
+            .find(|e| e.is_dir && e.name == "userdisk" && !e.read_only)
+            .or_else(|| {
+                root_entries
+                    .iter()
+                    .find(|e| e.is_dir && e.name == "userdata" && !e.read_only)
+            })
+            .ok_or_else(|| {
+                "No writable userdisk/userdata partition found on rescue device".to_string()
+            })?;
 
-            let part_children = mtp.list_children(STORAGE_PARTS_ID, part.handle)?;
-            let tmp_handle = if let Some(existing) = part_children
-                .iter()
-                .find(|e| e.is_dir && e.name == tmp_dir_name)
-            {
-                existing.handle
-            } else {
-                mtp.mkdir(STORAGE_PARTS_ID, part.handle, tmp_dir_name)?
-            };
+        let part_children = mtp.list_children(STORAGE_PARTS_ID, part.handle)?;
+        let tmp_handle = if let Some(existing) = part_children
+            .iter()
+            .find(|e| e.is_dir && e.name == tmp_dir_name)
+        {
+            existing.handle
+        } else {
+            mtp.mkdir(STORAGE_PARTS_ID, part.handle, tmp_dir_name)?
+        };
 
-            let mut f = File::open(local_path)
-                .map_err(|e| format!("open {}: {e}", local_path.display()))?;
-            println!(
-                "Uploading {} ({} B) to /{}/{}/{} via MTP...",
-                prev.app_name, total, part.name, tmp_dir_name, stage_name
-            );
-            let _uploaded = mtp.upload_from_reader(
-                STORAGE_PARTS_ID,
-                tmp_handle,
-                &stage_name,
-                total,
-                &mut f,
-                None,
-                |_, _| {},
-            )?;
-            drop(mtp);
-            format!("/mnt/rescue_root/{}/{}/{}", part.name, tmp_dir_name, stage_name)
-        }
-        Err(_) => {
-            let pick_dir_cmd = "for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d \"$d\" ] && mkdir -p \"$d/.pentoolbox_tmp\" 2>/dev/null && [ -w \"$d/.pentoolbox_tmp\" ]; then printf '%s\\n' \"$d/.pentoolbox_tmp\"; exit 0; fi; done; exit 1";
+        let mut f = File::open(local_path)
+            .map_err(|e| format!("open {}: {e}", local_path.display()))?;
+        println!(
+            "Uploading {} ({} B) to /{}/{}/{} via MTP...",
+            prev.app_name, total, part.name, tmp_dir_name, stage_name
+        );
+        let _uploaded = mtp.upload_from_reader(
+            STORAGE_PARTS_ID,
+            tmp_handle,
+            &stage_name,
+            total,
+            &mut f,
+            None,
+            |_, _| {},
+        )?;
+        Ok(format!(
+            "/mnt/rescue_root/{}/{}/{}",
+            part.name, tmp_dir_name, stage_name
+        ))
+    };
+
+    let remote_amr = match try_mtp_upload() {
+        Ok(p) => p,
+        Err(mtp_err) => {
+            eprintln!("MTP upload unavailable ({mtp_err}), falling back to ADB push...");
+            let pick_dir_cmd = "for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d \"$d\" ] && mkdir -p \"$d/.pentoolbox_tmp\" 2>/dev/null && [ -w \"$d/.pentoolbox_tmp\" ]; then printf '%s\\n' \"$d/.pentoolbox_tmp\"; exit 0; fi; done; rescue-ctl remount rw all >/dev/null 2>&1 || true; for d in /mnt/rescue_root/userdisk /mnt/rescue_root/userdata /tmp; do if [ -d \"$d\" ] && mkdir -p \"$d/.pentoolbox_tmp\" 2>/dev/null && [ -w \"$d/.pentoolbox_tmp\" ]; then printf '%s\\n' \"$d/.pentoolbox_tmp\"; exit 0; fi; done; exit 1";
             let stage_dir = adb_helper::rescue_shell(dev, pick_dir_cmd)?
                 .trim()
                 .to_string();

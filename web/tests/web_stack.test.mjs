@@ -407,6 +407,19 @@ test('ADB protocol: CNXN, shell, syncList, syncPush, syncPull, pullBlockSlice', 
   const rawLen = await adb.pullBlockSlice('/dev/mmcblk0', 8, async (c) => rawChunks.push(...c));
   assert.equal(rawLen, 8);
   assert.deepEqual(rawChunks, [0xde, 0xad, 0xbe, 0xef, 1, 2, 3, 4]);
+
+  // Verify no trailing 0-byte ZLP is emitted on 512/4096-byte ADB_WRTE chunks
+  const writeLens = [];
+  const origWrite = handle.bulkWrite;
+  handle.bulkWrite = async (ep, data) => {
+    writeLens.push(data.length);
+    return origWrite(ep, data);
+  };
+  const big = new Uint8Array(5000).fill(0x55);
+  const pushedBig = await adb.syncPush('/tmp/big.bin', big, 0o644);
+  assert.equal(pushedBig, 5000);
+  assert.ok(writeLens.includes(4096), 'expected 4096-byte ADB_WRTE chunk');
+  assert.ok(!writeLens.includes(0), `unexpected 0-byte ZLP in bulkWrite lengths: ${writeLens}`);
 });
 
 test('MTP protocol: OP_GET_PARTIAL_OBJECT_64 chunked pull & backup-layout catalog', async () => {

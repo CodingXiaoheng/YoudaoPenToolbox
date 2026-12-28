@@ -43,8 +43,10 @@ fn adb_hdr(cmd: u32, arg0: u32, arg1: u32, data: &[u8]) -> [u8; 24] {
     hdr
 }
 
-/// USB ADB framing requires sending the 24-byte `amessage` header and non-empty payload
-/// as two distinct USB bulk transfers.
+/// USB ADB framing sends the 24-byte `amessage` header and non-empty payload
+/// as two distinct USB bulk transfers. ADB does NOT use trailing zero-length
+/// packets (ZLPs) because the exact payload length is declared in `data_length`
+/// and `adbd` issues exact-length `read(ep1, buf, data_length)` calls.
 fn write_adb_pkt(
     handle: &mut dyn UsbHandle,
     ep_out: u8,
@@ -58,9 +60,6 @@ fn write_adb_pkt(
     handle.bulk_write(ep_out, &hdr, timeout_ms)?;
     if !data.is_empty() {
         handle.bulk_write(ep_out, data, timeout_ms)?;
-        if data.len() % 512 == 0 {
-            let _ = handle.bulk_write(ep_out, &[], timeout_ms);
-        }
     }
     Ok(())
 }
@@ -399,15 +398,8 @@ pub fn rescue_push_reader_with_handle<R: std::io::Read>(
     }
 }
 
-pub fn rescue_push_file(
-    dev: &UsbDeviceInfo,
-    local_path: &std::path::Path,
-    remote_path: &str,
-) -> Result<u64, String> {
-    let mut f = std::fs::File::open(local_path)
-        .map_err(|e| format!("open {}: {e}", local_path.display()))?;
-    let total_bytes = f.metadata().map_err(|e| e.to_string())?.len();
-
+#[cfg(not(target_os = "android"))]
+fn base_host_adb_cmd(dev: &UsbDeviceInfo) -> Command {
     let mut cmd = Command::new("adb");
     configure_adb_cmd(&mut cmd);
     #[cfg(unix)]
@@ -417,9 +409,87 @@ pub fn rescue_push_file(
             cmd.args(["-s", serial]);
         }
     }
-    if let Ok(out) = cmd.arg("push").arg(local_path).arg(remote_path).output() {
-        if out.status.success() {
-            return Ok(total_bytes);
+    cmd
+}
+
+/// Returns true only when the host `adb` binary cannot talk to the target device
+/// (missing server/device, offline, protocol fault), so falling back to raw USB is safe.
+/// Remote command failures (non-zero shell exit code, EROFS on push, etc.) return false
+/// so we NEVER yank USB Interface 1 away from an active host `adb` daemon.
+#[cfg(not(target_os = "android"))]
+fn is_host_adb_unavailable(stderr: &str) -> bool {
+    let low = stderr.to_ascii_lowercase();
+    low.contains("no devices/emulators found")
+        || low.contains("device not found")
+        || low.contains("device offline")
+        || low.contains("device unauthorized")
+        || low.contains("protocol fault")
+        || low.contains("cannot connect to daemon")
+        || low.contains("closed")
+        || (low.contains("device '") && low.contains("' not found"))
+        || low.contains("more than one device/emulator")
+}
+
+#[cfg(not(target_os = "android"))]
+struct TempPushFile(std::path::PathBuf);
+
+#[cfg(not(target_os = "android"))]
+impl TempPushFile {
+    fn create(prefix: &str) -> Result<Self, String> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SEQ: AtomicU64 = AtomicU64::new(1);
+        let id = SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "{prefix}_{}_{}.tmp",
+            std::process::id(),
+            id
+        ));
+        Ok(Self(path))
+    }
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+impl Drop for TempPushFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn sh_single_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+pub fn rescue_push_file(
+    dev: &UsbDeviceInfo,
+    local_path: &std::path::Path,
+    remote_path: &str,
+) -> Result<u64, String> {
+    let mut f = std::fs::File::open(local_path)
+        .map_err(|e| format!("open {}: {e}", local_path.display()))?;
+    #[cfg_attr(target_os = "android", allow(unused_variables))]
+    let total_bytes = f.metadata().map_err(|e| e.to_string())?.len();
+
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(out) = base_host_adb_cmd(dev)
+            .arg("push")
+            .arg(local_path)
+            .arg(remote_path)
+            .output()
+        {
+            if out.status.success() {
+                return Ok(total_bytes);
+            }
+            let err_s = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let out_s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let combined = if !err_s.is_empty() { err_s } else { out_s };
+            if !is_host_adb_unavailable(&combined) {
+                return Err(format!("adb push failed: {combined}"));
+            }
         }
     }
 
@@ -468,18 +538,18 @@ pub fn reboot_to_loader(dev: &UsbDeviceInfo) -> Result<(), String> {
 }
 
 pub fn rescue_shell(dev: &UsbDeviceInfo, shell_cmd: &str) -> Result<String, String> {
-    let mut cmd = Command::new("adb");
-    configure_adb_cmd(&mut cmd);
-    #[cfg(unix)]
-    cmd.env("ADB_VENDOR_KEYS", "/dev/null");
-    if let Some(serial) = &dev.serial {
-        if !serial.is_empty() {
-            cmd.args(["-s", serial]);
-        }
-    }
-    if let Ok(out) = cmd.args(["shell", shell_cmd]).output() {
-        if out.status.success() {
-            return Ok(String::from_utf8_lossy(&out.stdout).to_string());
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(out) = base_host_adb_cmd(dev).args(["shell", shell_cmd]).output() {
+            if out.status.success() {
+                return Ok(String::from_utf8_lossy(&out.stdout).to_string());
+            }
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            if !is_host_adb_unavailable(&stderr) {
+                // Host adb reached the device; remote command simply returned non-zero (e.g. exit 51/52).
+                // Return its stdout directly instead of claiming raw USB and kicking host adb off Interface 1!
+                return Ok(String::from_utf8_lossy(&out.stdout).to_string());
+            }
         }
     }
     send_adb_service(dev, &format!("shell:{shell_cmd}"))
@@ -496,8 +566,50 @@ pub fn rescue_push_reader<R: std::io::Read>(
     remote_path: &str,
     mode: u32,
 ) -> Result<u64, String> {
-    let mut handle = usb::open_device(dev)?;
-    rescue_push_reader_with_handle(dev, &mut *handle, reader, remote_path, mode)
+    #[cfg(not(target_os = "android"))]
+    {
+        let tmp = TempPushFile::create("rk_rescue_push")?;
+        let mut f = std::fs::File::create(tmp.path())
+            .map_err(|e| format!("create temp push file: {e}"))?;
+        let total = std::io::copy(reader, &mut f)
+            .map_err(|e| format!("spool upload data: {e}"))?;
+        let _ = f.flush();
+        drop(f);
+
+        if let Ok(out) = base_host_adb_cmd(dev)
+            .arg("push")
+            .arg(tmp.path())
+            .arg(remote_path)
+            .output()
+        {
+            if out.status.success() {
+                let perm = mode & 0o777;
+                if perm != 0 && perm != 0o644 {
+                    let _ = rescue_shell(
+                        dev,
+                        &format!("chmod {:o} {}", perm, sh_single_quote(remote_path)),
+                    );
+                }
+                return Ok(total);
+            }
+            let err_s = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let out_s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let combined = if !err_s.is_empty() { err_s } else { out_s };
+            if !is_host_adb_unavailable(&combined) {
+                return Err(format!("adb push failed: {combined}"));
+            }
+        }
+
+        let mut rf = std::fs::File::open(tmp.path())
+            .map_err(|e| format!("reopen temp push file: {e}"))?;
+        let mut handle = usb::open_device(dev)?;
+        return rescue_push_reader_with_handle(dev, &mut *handle, &mut rf, remote_path, mode);
+    }
+    #[cfg(target_os = "android")]
+    {
+        let mut handle = usb::open_device(dev)?;
+        rescue_push_reader_with_handle(dev, &mut *handle, reader, remote_path, mode)
+    }
 }
 
 fn open_sync_stream(
@@ -666,6 +778,64 @@ pub fn rescue_sync_list_with_handle(
 }
 
 pub fn rescue_sync_list(dev: &UsbDeviceInfo, remote_dir: &str) -> Result<Vec<AdbDirEntry>, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let qdir = sh_single_quote(remote_dir);
+        let script = format!(
+            "if [ ! -d {qdir} ]; then printf '__RK_ERR_NOTDIR__\\n'; exit 1; fi; for f in {qdir}/* {qdir}/.*; do [ -e \"$f\" ] || [ -L \"$f\" ] || continue; b=$(basename \"$f\"); [ \"$b\" = '.' ] || [ \"$b\" = '..' ] && continue; stat -c '%f %s %Y %n' \"$f\" 2>/dev/null; done; printf '__RK_LIST_OK__\\n'"
+        );
+        if let Ok(out) = base_host_adb_cmd(dev).args(["shell", &script]).output() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            if !is_host_adb_unavailable(&stderr) {
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                if stdout.contains("__RK_ERR_NOTDIR__") {
+                    return Err(format!("ADB sync LIST failed: Not a directory: {remote_dir}"));
+                }
+                if stdout.contains("__RK_LIST_OK__") {
+                    let prefix = remote_dir.trim_end_matches('/');
+                    let mut entries = Vec::new();
+                    for line in stdout.lines() {
+                        let line = line.trim_end_matches('\r');
+                        if line.is_empty() || line == "__RK_LIST_OK__" {
+                            continue;
+                        }
+                        let mut parts = line.splitn(4, ' ');
+                        let (Some(mode_hex), Some(size_s), Some(mtime_s), Some(full_p)) =
+                            (parts.next(), parts.next(), parts.next(), parts.next())
+                        else {
+                            continue;
+                        };
+                        let Ok(mode) = u32::from_str_radix(mode_hex, 16) else {
+                            continue;
+                        };
+                        let Ok(size) = size_s.parse::<u64>() else {
+                            continue;
+                        };
+                        let mtime = mtime_s.parse::<u32>().unwrap_or(0);
+                        let name = full_p
+                            .strip_prefix(prefix)
+                            .and_then(|r| r.strip_prefix('/'))
+                            .or_else(|| full_p.rsplit('/').next())
+                            .unwrap_or(full_p)
+                            .to_string();
+                        if name.is_empty() || name == "." || name == ".." {
+                            continue;
+                        }
+                        let ftype = mode & 0xf000;
+                        entries.push(AdbDirEntry {
+                            name,
+                            mode,
+                            size,
+                            mtime,
+                            is_dir: ftype == 0x4000,
+                            is_symlink: ftype == 0xa000,
+                        });
+                    }
+                    return Ok(entries);
+                }
+            }
+        }
+    }
     let mut handle = usb::open_device(dev)?;
     rescue_sync_list_with_handle(dev, &mut *handle, remote_dir)
 }
@@ -752,6 +922,44 @@ pub fn rescue_sync_pull_to_writer<W: Write>(
     remote_path: &str,
     writer: &mut W,
 ) -> Result<(u64, String), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let tmp = TempPushFile::create("rk_rescue_pull")?;
+        if let Ok(out) = base_host_adb_cmd(dev)
+            .arg("pull")
+            .arg(remote_path)
+            .arg(tmp.path())
+            .output()
+        {
+            if out.status.success() {
+                let mut f = std::fs::File::open(tmp.path())
+                    .map_err(|e| format!("open pulled temp file: {e}"))?;
+                let mut hasher = Sha256::new();
+                let mut total = 0u64;
+                let mut buf = vec![0u8; 64 * 1024];
+                loop {
+                    let n = std::io::Read::read(&mut f, &mut buf)
+                        .map_err(|e| format!("read pulled temp file: {e}"))?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                    writer
+                        .write_all(&buf[..n])
+                        .map_err(|e| format!("write pulled data: {e}"))?;
+                    total += n as u64;
+                }
+                let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+                return Ok((total, digest));
+            }
+            let err_s = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let out_s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let combined = if !err_s.is_empty() { err_s } else { out_s };
+            if !is_host_adb_unavailable(&combined) {
+                return Err(format!("adb pull failed: {combined}"));
+            }
+        }
+    }
     let mut handle = usb::open_device(dev)?;
     rescue_sync_pull_with_handle(dev, &mut *handle, remote_path, writer)
 }
@@ -864,6 +1072,104 @@ pub fn rescue_pull_block_to_writer<W: Write>(
     size_bytes: u64,
     writer: &mut W,
 ) -> Result<(u64, String), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        if !dev_path.starts_with("/dev/")
+            || !dev_path
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-'))
+        {
+            return Err(format!("Invalid block device path: {dev_path}"));
+        }
+        let (bs, count) = pick_dd_block_size(size_bytes);
+        let shell_cmd = format!(
+            "stty raw -echo 2>/dev/null || true; printf '__RKRAW_STREAM__'; dd if='{dev_path}' bs={bs} count={count} 2>/dev/null"
+        );
+        if let Ok(mut child) = base_host_adb_cmd(dev)
+            .args(["shell", &shell_cmd])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+        {
+            const MAGIC: &[u8] = b"__RKRAW_STREAM__";
+            let mut stdout = child.stdout.take().unwrap();
+            let mut stderr = child.stderr.take().unwrap();
+            let mut buf = vec![0u8; 64 * 1024];
+            let mut prefix = Vec::new();
+            let mut magic_found = false;
+            let mut received = 0u64;
+            let mut hasher = Sha256::new();
+            let mut read_err = None;
+
+            loop {
+                match std::io::Read::read(&mut stdout, &mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        let data = &buf[..n];
+                        if !magic_found {
+                            prefix.extend_from_slice(data);
+                            if let Some(idx) = prefix.windows(MAGIC.len()).position(|w| w == MAGIC) {
+                                magic_found = true;
+                                let rest = &prefix[idx + MAGIC.len()..];
+                                let take = (rest.len() as u64).min(size_bytes - received) as usize;
+                                if take > 0 {
+                                    hasher.update(&rest[..take]);
+                                    writer
+                                        .write_all(&rest[..take])
+                                        .map_err(|e| format!("write block stream: {e}"))?;
+                                    received += take as u64;
+                                }
+                                prefix.clear();
+                            } else if prefix.len() > 4096 {
+                                let _ = child.kill();
+                                let _ = child.wait();
+                                return Err("ADB raw block stream missing magic header".into());
+                            }
+                        } else if received < size_bytes {
+                            let take = (data.len() as u64).min(size_bytes - received) as usize;
+                            if take > 0 {
+                                hasher.update(&data[..take]);
+                                writer
+                                    .write_all(&data[..take])
+                                    .map_err(|e| format!("write block stream: {e}"))?;
+                                received += take as u64;
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => {
+                        read_err = Some(e.to_string());
+                        break;
+                    }
+                }
+            }
+            let _ = child.wait();
+            let mut err_buf = String::new();
+            let _ = std::io::Read::read_to_string(&mut stderr, &mut err_buf);
+            if magic_found {
+                if let Some(e) = read_err {
+                    return Err(format!("read adb block stream: {e}"));
+                }
+                if received != size_bytes {
+                    return Err(format!(
+                        "ADB raw block stream truncated: got {received} B, expected {size_bytes} B"
+                    ));
+                }
+                let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+                return Ok((received, digest));
+            }
+            if !is_host_adb_unavailable(&err_buf) {
+                return Err(format!(
+                    "ADB raw block stream ended without magic header{}",
+                    if err_buf.trim().is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", err_buf.trim())
+                    }
+                ));
+            }
+        }
+    }
     let mut handle = usb::open_device(dev)?;
     rescue_pull_block_with_handle(dev, &mut *handle, dev_path, size_bytes, writer)
 }
@@ -1256,5 +1562,34 @@ mod tests {
         let (b_cnt, _) = rescue_pull_block_with_handle(&dev, &mut h_blk, "/dev/mmcblk0p1", 1024, &mut blk_out).unwrap();
         assert_eq!(b_cnt, 1024);
         assert_eq!(blk_out, raw_blk);
+    }
+
+    #[test]
+    fn write_adb_pkt_never_emits_zlp_on_512_or_4096_payloads() {
+        struct RecordingHandle {
+            writes: Vec<usize>,
+        }
+        impl UsbHandle for RecordingHandle {
+            fn claim_interface(&mut self, _: u8, _: bool) -> Result<(), String> {
+                Ok(())
+            }
+            fn control_out(&mut self, _: u8, _: u8, _: u16, _: u16, _: &[u8], _: u32) -> Result<usize, String> {
+                Ok(0)
+            }
+            fn bulk_write(&mut self, _: u8, data: &[u8], _: u32) -> Result<usize, String> {
+                self.writes.push(data.len());
+                Ok(data.len())
+            }
+            fn bulk_read(&mut self, _: u8, _: &mut [u8], _: u32) -> Result<usize, String> {
+                Err("unused".into())
+            }
+            fn endpoints(&self, iface: u8) -> Option<(u8, u8)> {
+                if iface == 1 { Some((0x82, 0x02)) } else { None }
+            }
+        }
+        let mut h = RecordingHandle { writes: Vec::new() };
+        write_adb_pkt(&mut h, 0x02, ADB_WRTE, 1, 2, &vec![0x42u8; 512], 1000).unwrap();
+        write_adb_pkt(&mut h, 0x02, ADB_WRTE, 1, 2, &vec![0x42u8; 4096], 1000).unwrap();
+        assert_eq!(h.writes, vec![24, 512, 24, 4096]);
     }
 }

@@ -227,7 +227,7 @@ else
     /usr/bin/rescue-ctl reboot loader 2>/dev/null || /bin/busybox reboot -f
 fi
 
-# Supervise daemons cleanly
+# Supervise daemons and recover ConfigFS UDC if adbd closes ep0 (usb_ffs_kick)
 while true; do
     if ! kill -0 "${MTP_PID}" 2>/dev/null; then
         /usr/bin/mtp-responder /dev/usb-ffs/mtp /mnt/rescue_root /run/rescue_device.json >>/tmp/mtp.log 2>&1 &
@@ -236,6 +236,24 @@ while true; do
     if ! kill -0 "${ADB_PID}" 2>/dev/null; then
         /usr/bin/adbd >>/tmp/adbd.log 2>&1 &
         ADB_PID=$!
+    fi
+    if [ -n "${UDC}" ]; then
+        cur_udc=$(cat "${GADGET}/UDC" 2>/dev/null | tr -d '\n' || true)
+        if [ -z "${cur_udc}" ]; then
+            ri=0
+            while [ $ri -lt 40 ]; do
+                if [ -e /dev/usb-ffs/mtp/ep1 ] && [ -e /dev/usb-ffs/adb/ep1 ]; then
+                    break
+                fi
+                sleep 0.1
+                ri=$((ri + 1))
+            done
+            if [ -e /dev/usb-ffs/mtp/ep1 ] || [ -e /dev/usb-ffs/adb/ep1 ]; then
+                /usr/bin/rescue-ctl fixup-usb >>/tmp/fixup_usb.log 2>&1 || true
+                echo "${UDC}" > "${GADGET}/UDC" 2>>/tmp/udc_bind.err || true
+                log_kmsg "Re-bound UDC ${UDC} after FunctionFS reset"
+            fi
+        fi
     fi
     sleep 2
 done

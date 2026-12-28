@@ -705,17 +705,30 @@ fn cmd_probe() -> Result<(), String> {
         let mnt_dir = format!("{RESCUE_ROOT}/{}", part.name);
 
         if prefer_rw && is_writable_fstype(&part.fstype) {
-            if mount_fs(&dev_path, &mnt_dir, &part.fstype, 0, None).is_ok() {
-                part.mount_point = Some(mnt_dir);
-                part.mount_mode = Some("rw".to_string());
-                continue;
-            }
-            if part.fstype == "ext4" && Path::new("/sbin/e2fsck").exists() {
-                let _ = Command::new("/sbin/e2fsck").args(["-p", &dev_path]).status();
-                if mount_fs(&dev_path, &mnt_dir, &part.fstype, 0, None).is_ok() {
+            match mount_fs(&dev_path, &mnt_dir, &part.fstype, 0, None) {
+                Ok(()) => {
                     part.mount_point = Some(mnt_dir);
                     part.mount_mode = Some("rw".to_string());
                     continue;
+                }
+                Err(rw_err) => {
+                    eprintln!("[rescue-ctl] WARN: rw mount {dev_path} ({}) failed: {rw_err}", part.fstype);
+                }
+            }
+            if part.fstype == "ext4" && Path::new("/sbin/e2fsck").exists() {
+                match Command::new("/sbin/e2fsck").args(["-p", &dev_path]).status() {
+                    Ok(st) => eprintln!("[rescue-ctl] e2fsck -p {dev_path} exit={st}"),
+                    Err(e) => eprintln!("[rescue-ctl] e2fsck -p {dev_path} spawn error: {e}"),
+                }
+                match mount_fs(&dev_path, &mnt_dir, &part.fstype, 0, None) {
+                    Ok(()) => {
+                        part.mount_point = Some(mnt_dir);
+                        part.mount_mode = Some("rw".to_string());
+                        continue;
+                    }
+                    Err(rw_err2) => {
+                        eprintln!("[rescue-ctl] WARN: rw mount {dev_path} after e2fsck failed: {rw_err2}; falling back to ro");
+                    }
                 }
             }
         }

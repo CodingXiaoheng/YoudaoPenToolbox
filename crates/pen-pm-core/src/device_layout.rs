@@ -303,13 +303,14 @@ fn detect_platform_identity(
         }
     }
 
-    // 2. Probe mounted system / oem miniapp configs
+    // 2. Probe mounted system / oem miniapp configs and board marker files
     let sys_roots = system_root_candidates(host_root, is_rescue_root, rescue.active_slot.as_deref());
     for sr in &sys_roots {
         for rel in [
             "etc/miniapp/resources/local_deviceinfo.json",
             "etc/miniapp/resources/env.json",
             "etc/miniapp/resources/cfg.json",
+            "etc/os-release",
             "secondary/etc/miniapp/resources/local_deviceinfo.json",
             "secondary/etc/miniapp/resources/cfg.json",
             "oem/secondary/etc/miniapp/resources/local_deviceinfo.json",
@@ -321,6 +322,44 @@ fn detect_platform_identity(
                     return m;
                 }
             }
+        }
+        if sr.join("etc/asound.conf.VMelonPro").is_file()
+            || sr.join("etc/asound.state.melonpro").is_file()
+        {
+            return (
+                "melon_pro_platform".to_string(),
+                vec!["melon_pro".to_string(), "melon".to_string()],
+                "有道词典笔 X6 Pro (RK3562)".to_string(),
+            );
+        }
+        if sr.join("etc/asound.conf.VOlive").is_file()
+            || sr.join("etc/asound.state.olive").is_file()
+        {
+            return (
+                "olive_platform".to_string(),
+                vec!["olive".to_string(), "p6".to_string()],
+                "有道词典笔 P6".to_string(),
+            );
+        }
+        if sr.join("etc/asound.conf.VAlmond").is_file()
+            || sr.join("etc/asound.state.almond").is_file()
+        {
+            return (
+                "almond_platform".to_string(),
+                vec!["almond".to_string()],
+                "有道词典笔 P5".to_string(),
+            );
+        }
+        if sr.join("etc/asound.conf.VCherry_3566").is_file() {
+            return (
+                "x3s_platform".to_string(),
+                vec![
+                    "x3s".to_string(),
+                    "cherry3566".to_string(),
+                    "cherry".to_string(),
+                ],
+                "有道词典笔 X3S".to_string(),
+            );
         }
     }
 
