@@ -6,13 +6,40 @@ on:
   pull_request:
 
 jobs:
-  build-and-test:
+  host-cli:
+    name: Host CLI (Linux + Windows)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system build tools
+      - name: Install MinGW cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run host workspace tests
+        run: make test-host
+
+      - name: Build Linux and Windows CLI packages
+        run: make dist-cli
+
+  firmware-tools:
+    name: Firmware Tools & Rescue FIT
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install firmware packing tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -23,14 +50,56 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-musl,aarch64-linux-android,x86_64-linux-android
+          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-musl
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            .
-            firmware/device-tools
+          workspaces: firmware/device-tools
+
+      - name: Run device-tools unit tests
+        run: make test-device
+
+      - name: Build device-tools and repack rescue.itb
+        run: make rescue-image
+
+  web:
+    name: WebUSB + WASM & WebUI Assets
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build and test WebUSB/WASM edition and WebUI assets
+        run: make web-test
+
+  android:
+    name: Android APK & Unit Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
 
       - name: Setup JDK 21 & Gradle cache
         uses: actions/setup-java@v4
@@ -53,8 +122,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "Using NDK: $NDK_DIR"
 
-      - name: Run Rust unit tests
-        run: make test
+      - name: Build Android release APK
+        run: make android-release
 
-      - name: Build rescue images, Linux CLI, and Android release APK
-        run: make rescue-image host-linux android-release
+      - name: Run Android unit tests
+        run: cd android && ./gradlew testDebugUnitTest

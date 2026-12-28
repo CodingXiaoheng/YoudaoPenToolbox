@@ -8,7 +8,7 @@
 [![Release](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/CodingXiaoheng/YoudaoPenToolbox)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases)
 
-A pure-RAM USB rescue toolbox for **Youdao Dictionary Pens**, built primarily for **Android phones via USB OTG** (with a companion Linux CLI and an offline `miniapp_cli`).  
+A pure-RAM USB rescue toolbox for **Youdao Dictionary Pens**, built primarily for **Android phones via USB OTG** (with companion **Windows / Linux CLIs** and an offline `miniapp_cli`).  
 Boot into RAM rescue **without modifying eMMC boot partitions** to safely install/uninstall `.amr` MiniApps, toggle desktop icons, stream firmware backups, and switch A/B slots.
 
 </div>
@@ -54,6 +54,16 @@ To respect commercial MiniApp developers, the toolbox includes an exact-`appid` 
 
 ---
 
+## Online Web Edition (WebUSB + WASM)
+
+A zero-install graphical Web edition is live at: **[https://pentool.codingxiaoheng.me](https://pentool.codingxiaoheng.me)**
+
+- **Supported browsers**: **Chrome / Edge** on Windows, macOS, Linux, ChromeOS, and Android. All USB transfers and `.amr` inspections run locally inside the browser — nothing is uploaded to any server.
+- **Full feature parity**: one-click RAM rescue boot (`Loader → Maskrom → Fastboot → Rescue`), installed app management (real icons, desktop visibility toggles, uninstall), drag-and-drop/multi-select `.amr` WASM preflight with paid blacklist blocking, streaming `>4 GiB` firmware backup with WASM SHA-256 verification (via File System Access API on desktop Chrome/Edge), partition file explorer, and root terminal. Automatically falls back to Root ADB whenever the host OS claims MTP Interface 0.
+- **iOS / iPadOS note**: Due to Apple/WebKit platform restrictions, no browser on iPhone/iPad supports WebUSB for direct cable access; however, the page can still perform offline `.amr` inspection and blacklist checks.
+
+---
+
 ## Android App Usage
 
 1. Download and install the latest `YoudaoPenToolbox-<version>-android.apk` from [Releases](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases).
@@ -69,19 +79,32 @@ To respect commercial MiniApp developers, the toolbox includes an exact-`appid` 
 
 ---
 
-## Linux CLI Reference
+## Windows / Linux Desktop Edition (Built-in Local WebUI + CLI Wizard)
 
-Extract `YoudaoPenToolbox-<version>-linux-x86_64.tar.gz` from Releases:
+Download and extract the archive matching your platform from Releases:
+- **Windows**: `YoudaoPenToolbox-<version>-windows-x86_64.zip` (**after extracting the full zip, double-click `pen-toolbox.exe` to launch both the console wizard and the built-in graphical WebUI in your default browser**; or run `.\pen-toolbox.exe` / `.\pen-toolbox.exe webui` in PowerShell / CMD; `rk-rescue.exe` is also provided for compatibility)
+- **Linux**: `YoudaoPenToolbox-<version>-linux-x86_64.tar.gz` (run `./pen-toolbox webui` to open the local WebUI, or `./pen-toolbox` / `./pen-toolbox wizard` for the interactive wizard)
+
+### Built-in Local WebUI & Interactive Wizard (Double-Click Ready)
+Double-clicking `pen-toolbox.exe` on Windows starts an embedded loopback (`127.0.0.1`) WebUI server powered directly by the native Rust USB engine (`rockusb.sys` + `WinUSB` — **no Zadig swap, no multi-stage WebUSB chooser prompts, works in any browser**) and opens it automatically alongside the step-by-step console wizard (press `[w]` anytime to reopen the browser):
+1. **Connect & Boot**: Walks through powering off, holding the Function Key while plugging in USB, polling for device connection, and one-click RAM rescue boot (also supports manual Profile selection and offline `.amr`/blacklist preflight);
+2. **AMR & Rescue Management**: Graphical app manager with real icons, drag-and-drop multi-`.amr` preflight & installation, uninstall, desktop icon toggle, 64-bit streaming firmware backup (`>4 GiB` safe with SHA-256 verification), partition file explorer, root terminal, A/B slot management, and safe reboot to stock OS.
+
+> **Windows USB driver note**: Loader / Maskrom modes support both Rockchip's `rockusb.sys` and `WinUSB`. Fastboot and RAM Rescue modes enumerate driverlessly on Windows 10/11 via Microsoft OS Descriptors (`MSFT100`) — MTP storage mounts directly in Windows Explorer ("This PC"), while `pen-toolbox.exe` handles `amr-install` / `amr-list` / `amr-uninstall` / `amr-set-desktop` / `shell` automatically over WinUSB ADB.
 
 ```bash
+# Linux: ./pen-toolbox   |   Windows: .\pen-toolbox.exe
+./pen-toolbox wizard                                   # Launch wizard + background WebUI (Windows double-click auto-opens browser)
+./pen-toolbox webui [--port 17890] [--no-open]         # Run standalone local graphical WebUI server
 ./pen-toolbox status                                   # Inspect connected USB mode
 ./pen-toolbox boot                                     # Boot device into RAM rescue
 ./pen-toolbox amr-blacklist                            # Show built-in paid app blacklist
 ./pen-toolbox amr-info ./app.amr                       # Inspect local .amr metadata & ABIs
 ./pen-toolbox amr-list [--include-icons] [--include-hidden]
-./pen-toolbox amr-install ./app.amr [--force-arch]     # Upload & install .amr offline
+./pen-toolbox amr-install ./app.amr [--force-arch]     # Upload & install .amr offline (auto ADB push fallback on Windows)
 ./pen-toolbox amr-uninstall <appID> [--purge-data]     # Uninstall app offline
-./pen-toolbox mtp-ls                                   # List MTP storages & virtual images
+./pen-toolbox amr-set-desktop <appID> <on|off>         # Toggle desktop icon visibility
+./pen-toolbox mtp-ls                                   # List MTP storages & virtual images (on Windows, browse in Explorer)
 ./pen-toolbox mtp-pull Partitions/boot_b.img ./boot_b.img
 ./pen-toolbox reboot [normal|loader|recovery|fastboot] # Safe reboot
 ```
@@ -104,22 +127,38 @@ Exit codes: `0` success, `1` invalid args / IO / archive / arch error, `50` pack
 ## Building from Source
 
 ### Prerequisites
-- Rust (`stable`) with targets: `aarch64-unknown-linux-musl`, `aarch64-linux-android`, `x86_64-linux-android`
-- `u-boot-tools` (`mkimage`, `dumpimage`), `device-tree-compiler` (`dtc`), `cpio`
+- Rust (`stable`) with targets: `x86_64-pc-windows-gnu`, `aarch64-unknown-linux-musl`, `aarch64-linux-android`, `x86_64-linux-android`, `wasm32-unknown-unknown`
+- Node.js >= 20 (for `make web-test` and syntax checks on embedded `web/webui/app.js`)
+- `gcc-mingw-w64-x86-64` (for cross-compiling the Windows CLI on Linux)
+- `u-boot-tools` (`mkimage`, `dumpimage`), `device-tree-compiler` (`dtc`), `cpio`, `zip`
 - JDK 21, Android SDK (`compileSdk 36`), Android NDK (auto-detected via `ANDROID_NDK_HOME` or `$ANDROID_HOME/ndk/*`)
 
-> On a fresh clone without `.build_cache/`, `firmware/scripts/build_initramfs.sh` automatically bootstraps the kernel, DTBs, and base initramfs binaries from the tracked `profiles/generic-rk356{6,2}/rescue.itb` images using `dumpimage` + `cpio`, rebuilds `miniapp_cli` / `rescue-ctl` / `mtp-responder`, and repacks `rescue.itb`.
+> Normal `make dist-cli`, `make web`, and `make android-release` targets do not repack `profiles/generic-rk356{6,2}/rescue.itb`, keeping git status clean. Run `make rescue-image` explicitly when updating firmware tools (it auto-bootstraps `.build_cache/` from tracked `rescue.itb` images and sets default mount mode to `rw`).
 
 ```bash
-# Run all Rust unit tests (pen-pm-core + rk-rescue-core + device-tools)
+# List all targets
+make help
+
+# Run full test suite (host + device-tools + upstream core parity check + web-test)
 make test
+
+# Check shared core parity with sibling RK_MTP_DebugTool
+./scripts/sync_upstream_core.sh --check
 
 # Rebuild offline miniapp_cli and repack generic-rk3566 / generic-rk3562 rescue.itb
 make rescue-image
 
-# Build Linux CLI and signed Android release APK (falls back to debug signing if no keystore env vars are set)
-make host-linux
+# Build Linux and Windows CLIs (with embedded local WebUI, staged into dist/)
+make dist-cli
+
+# Build and test static WebUSB + WASM edition (staged into dist/web/)
+make web-test
+
+# Build signed Android release APK (falls back to debug signing if no keystore env vars are set)
 make android-release   # output: dist/android/youdao-pen-toolbox-release.apk
+
+# Package all release archives + SHA256SUMS.txt into dist/release/
+make package
 ```
 
 ### Custom Release Signing (Optional)
@@ -133,9 +172,11 @@ Provide these GitHub Repository Secrets (or environment variables) to sign relea
 
 ## Automated Release Workflow
 
-Pushing a `v*` tag (e.g., `git tag v0.1.0 && git push origin v0.1.0`) or manually triggering the **Release** workflow with `release_tag` runs the full test suite, builds all artifacts, and publishes them to GitHub Releases with generated release notes:
+Pushing a `v*` tag (e.g., `git tag v0.1.2 && git push origin v0.1.2`) or manually triggering the **Release** workflow with `release_tag` runs the full test suite, builds all artifacts, and packages them via `scripts/package_release.sh`:
 - `YoudaoPenToolbox-<version>-android.apk`
 - `YoudaoPenToolbox-<version>-linux-x86_64.tar.gz`
+- `YoudaoPenToolbox-<version>-windows-x86_64.zip`
+- `YoudaoPenToolbox-<version>-web.tar.gz`
 - `miniapp_cli-<version>-linux-aarch64-musl`
 - `SHA256SUMS.txt`
 

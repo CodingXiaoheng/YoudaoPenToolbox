@@ -8,7 +8,7 @@
 [![Release](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/CodingXiaoheng/YoudaoPenToolbox)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases)
 
-基于纯内存 USB 救援环境的**有道词典笔工具箱**（面向 **Android 手机 OTG**，附带 Linux CLI 与离线 `miniapp_cli`）。  
+基于纯内存 USB 救援环境的**有道词典笔工具箱**（面向 **Android 手机 OTG**，附带 **Windows / Linux CLI** 与离线 `miniapp_cli`）。  
 **零 eMMC 引导改动**即可进入救援环境，安全安装/卸载 `.amr` 应用、管理桌面显隐、流式备份固件镜像与切换 A/B 槽位。
 
 </div>
@@ -54,6 +54,16 @@
 
 ---
 
+## 在线 Web 版（WebUSB + WASM）
+
+免安装图形化网页版已部署至：**[https://pentool.codingxiaoheng.me](https://pentool.codingxiaoheng.me)**
+
+- **支持平台**：Windows / macOS / Linux / ChromeOS 与 Android 手机的 **Chrome / Edge** 浏览器（设备 USB 通信与 `.amr` 解析全程在浏览器本地执行，不上传任何用户数据到服务器）。
+- **功能对等**：支持一键引导进入内存救援模式（`Loader → Maskrom → Fastboot → Rescue`）、已安装应用管理（含真实图标、桌面显隐、卸载）、拖拽/多选 `.amr` 本地 WASM 预检与付费黑名单拦截、流式固件备份（桌面 Chrome/Edge 直写磁盘，支持 `>4 GiB` 与 SHA-256 校验）、分区文件管理与免授权 Root 终端；当宿主系统占用了 MTP 接口时会自动回退到 Root ADB 通道。
+- **iOS / iPadOS 说明**：受苹果系统与 WebKit 限制，iPhone / iPad 上所有浏览器均不支持 WebUSB，无法用数据线直连词典笔；但仍可在该网页中离线预检本地 `.amr` 安装包与黑名单。
+
+---
+
 ## Android 手机端使用指南
 
 1. 从 [Releases](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases) 下载并安装最新的 `YoudaoPenToolbox-<version>-android.apk`。
@@ -69,19 +79,32 @@
 
 ---
 
-## Linux CLI 参考
+## Windows / Linux 桌面版（内置本地 WebUI + CLI 向导）
 
-从 Releases 下载 `YoudaoPenToolbox-<version>-linux-x86_64.tar.gz` 解压即可使用：
+从 Releases 下载并解压对应平台包即可使用：
+- **Windows**：`YoudaoPenToolbox-<version>-windows-x86_64.zip`（**完整解压后直接双击 `pen-toolbox.exe`，即会同时启动命令行向导并在默认浏览器自动打开本地图形化 WebUI**；亦可在 PowerShell / CMD 中运行 `.\pen-toolbox.exe` 或 `.\pen-toolbox.exe webui`，并提供兼容名 `rk-rescue.exe`）
+- **Linux**：`YoudaoPenToolbox-<version>-linux-x86_64.tar.gz`（运行 `./pen-toolbox webui` 启动图形化 WebUI，或无参数运行 `./pen-toolbox` / `./pen-toolbox wizard` 进入交互式向导）
+
+### 本地图形化 WebUI 与交互式向导（双击即用）
+在 Windows 资源管理器中双击 `pen-toolbox.exe`，程序会在本地回环地址（`127.0.0.1`）启动内嵌 WebUI 控制台并自动弹出浏览器（原生调用底层 `rockusb.sys` 与 `WinUSB`，**无需安装 Zadig、无需逐阶段点击浏览器 WebUSB 授权弹窗，且不限浏览器**），同时命令行窗口保留分步中文向导（随时可按 `[w]` 重新唤起浏览器）：
+1. **连接与引导**：逐步指导关机按住【功能键】插线、自动轮询等待 USB 连接、一键引导进入内存救援环境（也支持手动选择机型 Profile 或离线预检 `.amr` 与黑名单）；
+2. **AMR 与救援管理**：图形化查看已安装应用（含真实图标）、拖拽/批量安装或升级 `.amr`、卸载应用、切换桌面显隐、64 位流式导出 `>4 GiB` 固件镜像与日志（带 SHA-256 校验）、分区文件管理、进入免授权 Root 终端、查看/切换 A/B 槽位，以及安全重启回原系统。
+
+> **Windows 驱动说明**：Loader / Maskrom 阶段同时兼容瑞芯微官方 `rockusb.sys` 与 `WinUSB` 驱动；RAM Fastboot 及内存救援态通过 Microsoft OS Descriptors (`MSFT100`) 在 Windows 10/11 下免驱枚举——MTP 存储会直接挂载到「此电脑 / 文件资源管理器」，`pen-toolbox.exe` 的 `amr-install` / `amr-list` / `amr-uninstall` / `amr-set-desktop` / `shell` 等命令会自动经由 WinUSB ADB 完成通信与文件推送。
 
 ```bash
+# Linux 使用 ./pen-toolbox ；Windows 使用 .\pen-toolbox.exe
+./pen-toolbox wizard                                   # 启动向导 + 后台本地 WebUI（Windows 双击默认进入并自动打开浏览器）
+./pen-toolbox webui [--port 17890] [--no-open]         # 独立启动本地图形化 WebUI 控制台
 ./pen-toolbox status                                   # 查看 USB 设备模式
 ./pen-toolbox boot                                     # 一键启动内存救援环境
 ./pen-toolbox amr-blacklist                            # 查看内置付费应用黑名单
 ./pen-toolbox amr-info ./app.amr                       # 本地预检 .amr 信息与架构
 ./pen-toolbox amr-list [--include-icons] [--include-hidden]
-./pen-toolbox amr-install ./app.amr [--force-arch]     # 上传并离线安装 .amr
+./pen-toolbox amr-install ./app.amr [--force-arch]     # 上传并离线安装 .amr（Windows 自动回退 ADB 推送）
 ./pen-toolbox amr-uninstall <appID> [--purge-data]     # 离线卸载应用
-./pen-toolbox mtp-ls                                   # 列出 MTP 分区与备份镜像
+./pen-toolbox amr-set-desktop <appID> <on|off>         # 切换桌面显示开关
+./pen-toolbox mtp-ls                                   # 列出 MTP 分区与备份镜像（Windows 请直接打开资源管理器）
 ./pen-toolbox mtp-pull Partitions/boot_b.img ./boot_b.img
 ./pen-toolbox reboot [normal|loader|recovery|fastboot] # 安全重启
 ```
@@ -104,22 +127,38 @@ miniapp_cli blacklist [--json]
 ## 从源码构建
 
 ### 前置依赖
-- Rust (`stable`) 及目标：`aarch64-unknown-linux-musl`、`aarch64-linux-android`、`x86_64-linux-android`
-- `u-boot-tools`（`mkimage`、`dumpimage`）、`device-tree-compiler`（`dtc`）、`cpio`
+- Rust (`stable`) 及目标：`x86_64-pc-windows-gnu`、`aarch64-unknown-linux-musl`、`aarch64-linux-android`、`x86_64-linux-android`、`wasm32-unknown-unknown`
+- Node.js >= 20（用于运行 `make web-test` 与内嵌 `web/webui/app.js` 语法校验）
+- `gcc-mingw-w64-x86-64`（Linux 交叉编译 Windows CLI）
+- `u-boot-tools`（`mkimage`、`dumpimage`）、`device-tree-compiler`（`dtc`）、`cpio`、`zip`
 - JDK 21、Android SDK (`compileSdk 36`)、Android NDK（自动探测 `ANDROID_NDK_HOME` 或 `$ANDROID_HOME/ndk/*`）
 
-> 首次在全新环境执行 `make rescue-image` 时，`firmware/scripts/build_initramfs.sh` 会自动使用 `dumpimage` + `cpio` 从仓库内 `profiles/generic-rk356{6,2}/rescue.itb` 提取内核、DTB 与基础组件至 `.build_cache/`，然后编译最新的 `miniapp_cli` / `rescue-ctl` / `mtp-responder` 并重新打包 `rescue.itb`。
+> 常规 `make dist-cli`、`make web`、`make android-release` 不会重打包 `profiles/generic-rk356{6,2}/rescue.itb`，避免污染工作区。仅在修改固件端工具后显式执行 `make rescue-image`（会自动从现有 `rescue.itb` 自举 `.build_cache/` 并写入默认 `rw` 挂载配置）。
 
 ```bash
-# 运行全部 Rust 单元测试（pen-pm-core + rk-rescue-core + device-tools）
+# 查看全部目标
+make help
+
+# 运行全部测试（host + device-tools + 上游核心一致性校验 + web-test）
 make test
 
-# 重建离线 miniapp_cli 并重打包双机型 rescue.itb
+# 校验与同级 RK_MTP_DebugTool 共享核心是否一致
+./scripts/sync_upstream_core.sh --check
+
+# 重建离线 miniapp_cli 并重打包双机型 rescue.itb（默认写入 rw 挂载模式）
 make rescue-image
 
-# 构建 Linux CLI 与 Android Release APK（未设置签名环境变量时自动使用 debug 签名保证可安装）
-make host-linux
+# 构建 Linux 与 Windows CLI（含内嵌本地 WebUI，产物位于 dist/）
+make dist-cli
+
+# 构建并测试 WebUSB + WASM 静态网页版（产物位于 dist/web/）
+make web-test
+
+# 构建 Android Release APK（未设置签名环境变量时自动使用 debug 签名保证可安装）
 make android-release   # 产物: dist/android/youdao-pen-toolbox-release.apk
+
+# 一键打包全部发布产物与 SHA256SUMS.txt -> dist/release/
+make package
 ```
 
 ### 自定义 Release 签名（可选）
@@ -133,9 +172,11 @@ make android-release   # 产物: dist/android/youdao-pen-toolbox-release.apk
 
 ## 自动 Release 工作流
 
-- 推送 `v*` 标签（例如 `git tag v0.1.0 && git push origin v0.1.0`）或在 Actions 页面手动触发 **Release** 工作流（填入 `release_tag`），会自动运行单测、构建并发布以下产物与 `SHA256SUMS.txt`：
+- 推送 `v*` 标签（例如 `git tag v0.1.2 && git push origin v0.1.2`）或在 Actions 页面手动触发 **Release** 工作流（填入 `release_tag`），会通过 `scripts/package_release.sh` 统一打包并发布以下产物与 `SHA256SUMS.txt`：
   - `YoudaoPenToolbox-<version>-android.apk`
   - `YoudaoPenToolbox-<version>-linux-x86_64.tar.gz`
+  - `YoudaoPenToolbox-<version>-windows-x86_64.zip`
+  - `YoudaoPenToolbox-<version>-web.tar.gz`
   - `miniapp_cli-<version>-linux-aarch64-musl`
   - `SHA256SUMS.txt`
 

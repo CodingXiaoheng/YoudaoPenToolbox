@@ -52,12 +52,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             u-boot-tools \
             device-tree-compiler \
-            cpio
+            cpio \
+            gcc-mingw-w64-x86-64 \
+            zip
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-musl,aarch64-linux-android,x86_64-linux-android
+          targets: x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu,aarch64-unknown-linux-musl,aarch64-linux-android,x86_64-linux-android,wasm32-unknown-unknown
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
@@ -101,7 +108,10 @@ jobs:
             echo "No ANDROID_KEYSTORE_BASE64 secret set; falling back to debug signing so release APK remains installable."
           fi
 
-      - name: Run Rust unit tests
+      - name: Rebuild fresh rescue images
+        run: make rescue-image
+
+      - name: Run full test suite
         run: make test
 
       - name: Build release artifacts
@@ -110,32 +120,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: make rescue-image host-linux android-release
+        run: make dist-all
 
       - name: Package release assets and checksums
-        shell: bash
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          rm -rf release_assets linux_stage
-          mkdir -p release_assets linux_stage/YoudaoPenToolbox
-
-          cp -f dist/android/youdao-pen-toolbox-release.apk \
-            "release_assets/YoudaoPenToolbox-${VERSION}-android.apk"
-
-          cp -f target/release/rk-rescue linux_stage/YoudaoPenToolbox/rk-rescue
-          ln -sf rk-rescue linux_stage/YoudaoPenToolbox/pen-toolbox
-          cp -a profiles linux_stage/YoudaoPenToolbox/profiles
-          cp -f README.md README_EN.md linux_stage/YoudaoPenToolbox/
-          tar -czf "release_assets/YoudaoPenToolbox-${VERSION}-linux-x86_64.tar.gz" \
-            -C linux_stage YoudaoPenToolbox
-
-          cp -f firmware/device-tools/target/aarch64-unknown-linux-musl/release/miniapp_cli \
-            "release_assets/miniapp_cli-${VERSION}-linux-aarch64-musl"
-
-          (cd release_assets && sha256sum * > SHA256SUMS.txt)
-          ls -lh release_assets/
-          cat release_assets/SHA256SUMS.txt
+        run: ./scripts/package_release.sh "${{ steps.meta.outputs.version }}" release_assets
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4

@@ -1,9 +1,13 @@
 .build_cache/
 target/
 dist/
+release_assets/
 *.log
 *.tmp
+*.keystore
+*.jks
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
