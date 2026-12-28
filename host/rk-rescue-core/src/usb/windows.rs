@@ -901,7 +901,12 @@ fn try_open_winusb_probe(path: &str, node: &DevNodeEntry) -> Option<UsbDeviceInf
 }
 
 fn fallback_pnp_winusb_info(node: &DevNodeEntry) -> Option<UsbDeviceInfo> {
-    let path = node.paths.first()?;
+    // Prefer a real WinUSB function DeviceInterfaceGUID symlink over usbhub3's raw USB_DEVICE GUID
+    // so we never report a still-installing Fastboot node before its WinUSB interface path exists.
+    let path = node.paths.iter().find(|p| {
+        !p.to_ascii_lowercase()
+            .contains("{a5dcbf10-6530-11d2-901f-00c04fb951ed}")
+    })?;
     let iface_num = parse_mi_iface_num(&node.hardware_ids, &node.instance_id).unwrap_or(0);
     let (class, subclass, protocol) =
         parse_compat_class_triple(&node.compatible_ids).unwrap_or((0xFF, 0x00, 0x00));

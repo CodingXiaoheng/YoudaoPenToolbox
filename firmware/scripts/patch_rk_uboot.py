@@ -192,7 +192,7 @@ def main() -> None:
         "\t\t\t\t};\n"
         "\t\t\t\tvalue = min_t(u16, w_length, sizeof(compat_desc));\n"
         "\t\t\t\tmemcpy(req->buf, compat_desc, value);\n"
-        "\t\t\t\tgoto done;\n"
+        "\t\t\t\tbreak;\n"
         "\t\t\t} else if (w_index == 0x0005 && (w_value & 0xff) == 0) {\n"
         "\t\t\t\tstatic const char prop_name[] = \"DeviceInterfaceGUID\";\n"
         "\t\t\t\tstatic const char prop_guid[] = \"{4866319A-F4D6-4374-93B9-DC2DEB361BA9}\";\n"
@@ -207,13 +207,22 @@ def main() -> None:
         "\t\t\t\tfor (k = 0; k < 39; k++)\n"
         "\t\t\t\t\tp[64 + k * 2] = (u8)prop_guid[k];\n"
         "\t\t\t\tvalue = min_t(u16, w_length, (u16)142);\n"
-        "\t\t\t\tgoto done;\n"
+        "\t\t\t\tbreak;\n"
         "\t\t\t}\n"
         "\t\t}\n\n"
         + unk_anchor
     )
     comp_src = comp_src.replace(unk_anchor, unk_os_patch, 1)
     comp_path.write_text(comp_src)
+
+    # 7. Bump g_dnl bcdDevice to 0x0230 so Windows usbflags refreshes any cached
+    #    negative/failed MSFT100 osvc entry from older 0x0223 builds.
+    gdnl_path = Path("drivers/usb/gadget/g_dnl.c")
+    gdnl_src = gdnl_path.read_text()
+    old_bcd = "__weak int g_dnl_get_board_bcd_device_number(int gcnum)\n{\n\treturn gcnum;\n}"
+    new_bcd = "__weak int g_dnl_get_board_bcd_device_number(int gcnum)\n{\n\treturn 0x0230;\n}"
+    assert old_bcd in gdnl_src, "g_dnl_get_board_bcd_device_number anchor missing in g_dnl.c"
+    gdnl_path.write_text(gdnl_src.replace(old_bcd, new_bcd, 1))
 
 
 if __name__ == "__main__":

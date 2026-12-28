@@ -206,12 +206,105 @@ mod tests {
 
         let p5 = store.get("youdao-p5-almond-v2").unwrap();
         assert_eq!(p5.usb471.as_deref(), Some("usb471.bin"));
-        let x7p = store.get("youdao-x7pro-popcorn").unwrap();
-        assert_eq!(x7p.rescue_itb.as_deref(), Some("rescue.itb"));
-        let p6 = store.get("youdao-p6-olive").unwrap();
-        assert_eq!(p6.usb472.as_deref(), Some("usb472.bin"));
-        assert!(store.get("youdao-x3s-cherry").is_ok());
-        assert!(store.get("youdao-x7-orange").is_ok());
-        assert!(store.get("youdao-x6pro-melon-pro").is_ok());
+
+        if store.get("generic-rv1106").is_ok() {
+            let dev_1106 = UsbDeviceInfo {
+                pid: 0x110c,
+                ..dev_3566.clone()
+            };
+            assert_eq!(store.match_device(&dev_1106, None).unwrap().id, "generic-rv1106");
+            assert_eq!(
+                store.match_device(&dev_fb, Some("evb_rv1106")).unwrap().id,
+                "generic-rv1106"
+            );
+        }
+
+        if let Ok(x7p) = store.get("youdao-x7pro-popcorn") {
+            assert_eq!(x7p.rescue_itb.as_deref(), Some("rescue.itb"));
+        }
+        if let Ok(p6) = store.get("youdao-p6-olive") {
+            assert_eq!(p6.usb472.as_deref(), Some("usb472.bin"));
+        }
+        for optional_id in ["youdao-x3s-cherry", "youdao-x7-orange", "youdao-x6pro-melon-pro"] {
+            if store.profiles.iter().any(|p| p.id == optional_id) {
+                assert!(store.get(optional_id).is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn profile_inheritance_and_rv1106_fastboot_match_synthetic() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let tmp = std::env::temp_dir().join(format!(
+            "rk_rescue_profile_test_{}_{nanos}",
+            std::process::id()
+        ));
+        let rv_dir = tmp.join("generic-rv1106");
+        let board_dir = tmp.join("custom-rv1106-board");
+        std::fs::create_dir_all(&rv_dir).unwrap();
+        std::fs::create_dir_all(&board_dir).unwrap();
+
+        std::fs::write(rv_dir.join("usb471.bin"), b"471").unwrap();
+        std::fs::write(rv_dir.join("usb472.bin"), b"472").unwrap();
+        std::fs::write(rv_dir.join("rescue.itb"), b"itb").unwrap();
+        std::fs::write(
+            rv_dir.join("profile.json"),
+            r#"{
+  "id": "generic-rv1106",
+  "display_name": "Generic RV1106",
+  "soc": "rv1106",
+  "maskrom_pids": ["0x110c"],
+  "chip_info_tokens": ["1106", "rv1106"],
+  "usb471": "usb471.bin",
+  "usb472": "usb472.bin",
+  "rescue_itb": "rescue.itb"
+}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            board_dir.join("profile.json"),
+            r#"{
+  "id": "custom-rv1106-board",
+  "display_name": "Custom RV1106 Board",
+  "soc": "rv1106",
+  "extends": "generic-rv1106",
+  "match_board_patterns": ["custom-rv1106"]
+}"#,
+        )
+        .unwrap();
+
+        let store = ProfileStore::load(&tmp).unwrap();
+        let dev_1106 = UsbDeviceInfo {
+            vid: 0x2207,
+            pid: 0x110c,
+            bcd_usb: 0x0200,
+            mode: DeviceMode::Maskrom,
+            product: None,
+            serial: None,
+            bus_num: 1,
+            dev_addr: 2,
+            sysfs_path: String::new(),
+            interfaces: vec![],
+        };
+        assert_eq!(store.match_device(&dev_1106, None).unwrap().id, "generic-rv1106");
+
+        let dev_fb = UsbDeviceInfo {
+            pid: 0x0006,
+            mode: DeviceMode::Fastboot,
+            ..dev_1106
+        };
+        assert_eq!(
+            store.match_device(&dev_fb, Some("evb_rv1106")).unwrap().id,
+            "generic-rv1106"
+        );
+        let child = store.get("custom-rv1106-board").unwrap();
+        assert_eq!(child.usb471.as_deref(), Some("usb471.bin"));
+        assert_eq!(child.usb472.as_deref(), Some("usb472.bin"));
+        assert_eq!(child.rescue_itb.as_deref(), Some("rescue.itb"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

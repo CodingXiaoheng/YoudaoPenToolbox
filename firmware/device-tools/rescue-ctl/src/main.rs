@@ -524,6 +524,44 @@ fn cmd_fixup_usb() -> Result<(), String> {
     Ok(())
 }
 
+fn parse_mount_mode_str(val: &str) -> Option<bool> {
+    match val.trim().to_ascii_lowercase().as_str() {
+        "rw" => Some(true),
+        "ro" => Some(false),
+        _ => None,
+    }
+}
+
+fn parse_cmdline_mount_mode(cmdline: &str) -> Option<bool> {
+    for tok in cmdline.split_whitespace() {
+        if let Some(v) = tok.strip_prefix("rescue.mount=") {
+            if let Some(rw) = parse_mount_mode_str(v) {
+                return Some(rw);
+            }
+        }
+    }
+    None
+}
+
+fn default_writable_mount_enabled() -> bool {
+    if let Ok(env_val) = std::env::var("RESCUE_DEFAULT_MOUNT_MODE") {
+        if let Some(rw) = parse_mount_mode_str(&env_val) {
+            return rw;
+        }
+    }
+    if let Ok(file_val) = fs::read_to_string("/etc/rescue_mount_mode") {
+        if let Some(rw) = parse_mount_mode_str(&file_val) {
+            return rw;
+        }
+    }
+    if let Ok(cmdline) = fs::read_to_string("/proc/cmdline") {
+        if let Some(rw) = parse_cmdline_mount_mode(&cmdline) {
+            return rw;
+        }
+    }
+    false
+}
+
 fn cmd_probe() -> Result<(), String> {
     let soc_compats = read_dt_strings(Path::new("/proc/device-tree/compatible"));
     let soc_short = soc_compats
@@ -652,7 +690,9 @@ fn cmd_probe() -> Result<(), String> {
         }
     }
 
-    // Mount filesystems cleanly (root contains ONLY mounted partition folders)
+    // Mount filesystems according to configured default mount mode (ro by default for zero-eMMC-write safety;
+    // rw when RESCUE_DEFAULT_MOUNT_MODE=rw, /etc/rescue_mount_mode=rw, or kernel cmdline rescue.mount=rw).
+    let prefer_rw = default_writable_mount_enabled();
     fs::create_dir_all(RESCUE_ROOT).map_err(|e| format!("create {RESCUE_ROOT}: {e}"))?;
     for part in &mut partitions {
         if !matches!(
@@ -664,7 +704,7 @@ fn cmd_probe() -> Result<(), String> {
         let dev_path = format!("/dev/{}", part.dev_name);
         let mnt_dir = format!("{RESCUE_ROOT}/{}", part.name);
 
-        if is_writable_fstype(&part.fstype) {
+        if prefer_rw && is_writable_fstype(&part.fstype) {
             if mount_fs(&dev_path, &mnt_dir, &part.fstype, 0, None).is_ok() {
                 part.mount_point = Some(mnt_dir);
                 part.mount_mode = Some("rw".to_string());
@@ -680,15 +720,15 @@ fn cmd_probe() -> Result<(), String> {
             }
         }
 
-        // Read-only fallback (for squashfs/erofs or ro-only ext4/f2fs images)
-        let opts = match part.fstype.as_str() {
+        let ro_opts = match part.fstype.as_str() {
             "ext4" => Some("noload"),
             "f2fs" => Some("norecovery"),
             _ => None,
         };
-        if mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, opts).is_ok()
-            || mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, None).is_ok()
-        {
+        let mounted = (ro_opts.is_some()
+            && mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, ro_opts).is_ok())
+            || mount_fs(&dev_path, &mnt_dir, &part.fstype, libc::MS_RDONLY, None).is_ok();
+        if mounted {
             part.mount_point = Some(mnt_dir);
             part.mount_mode = Some("ro".to_string());
         } else {
@@ -1365,6 +1405,17 @@ fn probe_uboot_env_blkdevparts(disk_dev: &str, disk_name: &str, disk_size_bytes:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_mount_mode_config_and_cmdline() {
+        assert_eq!(parse_mount_mode_str("rw"), Some(true));
+        assert_eq!(parse_mount_mode_str("RW\n"), Some(true));
+        assert_eq!(parse_mount_mode_str("ro"), Some(false));
+        assert_eq!(parse_mount_mode_str(""), None);
+        assert_eq!(parse_cmdline_mount_mode("console=ttyFIQ0 rescue.mount=rw"), Some(true));
+        assert_eq!(parse_cmdline_mount_mode("console=ttyFIQ0 rescue.mount=ro"), Some(false));
+        assert_eq!(parse_cmdline_mount_mode("console=ttyFIQ0"), None);
+    }
 
     #[test]
     fn parses_rv1106_blkdevparts_from_uboot_env() {

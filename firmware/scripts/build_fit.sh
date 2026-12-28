@@ -23,7 +23,7 @@ for soc in rk3566 rk3562; do
 /dts-v1/;
 
 / {
-	description = "RK_MTP_DebugTool Generic RAM Rescue FIT (${soc})";
+	description = "Rockchip Generic RAM Rescue FIT (${soc})";
 	#address-cells = <1>;
 
 	images {

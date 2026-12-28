@@ -44,7 +44,7 @@ if [ "${need_bootstrap}" -eq 1 ]; then
     [ -s "${KOUT}/rk3566-generic-rescue.dtb" ] || dumpimage -T flat_dt -p 1 -o "${KOUT}/rk3566-generic-rescue.dtb" "${ITB3566}" >/dev/null
     [ -s "${KOUT}/rk3562-generic-rescue.dtb" ] || dumpimage -T flat_dt -p 1 -o "${KOUT}/rk3562-generic-rescue.dtb" "${ITB3562}" >/dev/null
 
-    if [ ! -s "${TARGET_BINS}/bin/busybox" ] || [ ! -s "${TARGET_BINS}/bin/adbd" ] || [ ! -s "${TARGET_BINS}/bin/e2fsck" ]; then
+    if [ ! -s "${TARGET_BINS}/bin/busybox" ] || [ ! -s "${TARGET_BINS}/bin/adbd" ] || [ ! -s "${TARGET_BINS}/bin/e2fsck" ] || [ ! -s "${TARGET_BINS}/lib64/libc.so.6" ]; then
         dumpimage -T flat_dt -p 2 -o "${TMP_BOOT}/base_initramfs.cpio.gz" "${ITB3566}" >/dev/null
         mkdir -p "${TMP_BOOT}/rootfs"
         (cd "${TMP_BOOT}/rootfs" && gzip -dc "${TMP_BOOT}/base_initramfs.cpio.gz" | cpio -idm --quiet)
@@ -93,15 +93,70 @@ ln -sf ../bin/busybox "${STAGE}/sbin/init"
 
 cp -f "${DEV_TOOLS}/rescue-ctl" "${STAGE}/usr/bin/rescue-ctl"
 cp -f "${DEV_TOOLS}/mtp-responder" "${STAGE}/usr/bin/mtp-responder"
-cp -f "${DEV_TOOLS}/miniapp_cli" "${STAGE}/usr/bin/miniapp_cli"
-chmod 0755 "${STAGE}/usr/bin/rescue-ctl" "${STAGE}/usr/bin/mtp-responder" "${STAGE}/usr/bin/miniapp_cli"
+chmod 0755 "${STAGE}/usr/bin/rescue-ctl" "${STAGE}/usr/bin/mtp-responder"
+
+DEFAULT_MOUNT_MODE="ro"
+if [ -x "${DEV_TOOLS}/miniapp_cli" ]; then
+    cp -f "${DEV_TOOLS}/miniapp_cli" "${STAGE}/usr/bin/miniapp_cli"
+    chmod 0755 "${STAGE}/usr/bin/miniapp_cli"
+    DEFAULT_MOUNT_MODE="rw"
+fi
+printf '%s\n' "${RESCUE_MOUNT_MODE:-${DEFAULT_MOUNT_MODE}}" > "${STAGE}/etc/rescue_mount_mode"
 
 cp -f "${TARGET_BINS}/bin/adbd" "${STAGE}/usr/bin/adbd"
 cp -f "${TARGET_BINS}/bin/e2fsck" "${STAGE}/sbin/e2fsck"
 chmod 0755 "${STAGE}/usr/bin/adbd" "${STAGE}/sbin/e2fsck"
 ln -sf e2fsck "${STAGE}/sbin/fsck.ext4"
 
-cp -a "${TARGET_BINS}/lib64/"* "${STAGE}/lib64/"
+if [ "${REFRESH_TARGET_LIBS:-0}" = "1" ]; then
+    # Copy zero-LSE libraries from target_bins; replace core glibc/libcrypto/libcrypt with
+    # ARMv8.0-A (Cortex-A53 compatible) binaries so adbd/e2fsck never hit SIGILL on RK3562.
+    for lib in libblkid.so.1 libcom_err.so.2 libe2p.so.2 libext2fs.so.2 libuuid.so.1 libz.so.1; do
+        cp -L "${TARGET_BINS}/lib64/${lib}" "${STAGE}/lib64/${lib}"
+    done
+
+    for lib in ld-linux-aarch64.so.1 libc.so.6 libpthread.so.0 libdl.so.2 libatomic.so.1; do
+        src="$(aarch64-linux-gnu-gcc -print-file-name="${lib}")"
+        if [ ! -f "${src}" ]; then
+            echo "ERROR: ARMv8.0-A runtime library ${lib} not found (${src})" >&2
+            exit 1
+        fi
+        cp -L "${src}" "${STAGE}/lib64/${lib}"
+        aarch64-linux-gnu-strip --strip-debug "${STAGE}/lib64/${lib}"
+    done
+
+    STUB_DIR="$(mktemp -d)"
+    trap 'rm -rf "${STUB_DIR}"' EXIT
+
+    cat > "${STUB_DIR}/libcrypto_stub.c" <<'EOF'
+int RSA_verify(void) { return 0; }
+EOF
+    cat > "${STUB_DIR}/libcrypto.map" <<'EOF'
+OPENSSL_1_1_0 { global: RSA_verify; local: *; };
+EOF
+    aarch64-linux-gnu-gcc -march=armv8-a -mno-outline-atomics -O2 -shared -fPIC -s \
+        -Wl,-soname,libcrypto.so.1.1 \
+        -Wl,--version-script="${STUB_DIR}/libcrypto.map" \
+        "${STUB_DIR}/libcrypto_stub.c" -o "${STAGE}/lib64/libcrypto.so.1.1"
+
+    cat > "${STUB_DIR}/libcrypt_stub.c" <<'EOF'
+char *crypt(const char *k, const char *s) { (void)k; (void)s; return 0; }
+char *crypt_r(const char *k, const char *s, void *d) { (void)k; (void)s; (void)d; return 0; }
+EOF
+    cat > "${STUB_DIR}/libcrypt.map" <<'EOF'
+GLIBC_2.17 { global: crypt; crypt_r; local: *; };
+EOF
+    aarch64-linux-gnu-gcc -march=armv8-a -mno-outline-atomics -O2 -shared -fPIC -s \
+        -Wl,-soname,libcrypt.so.1 \
+        -Wl,--version-script="${STUB_DIR}/libcrypt.map" \
+        "${STUB_DIR}/libcrypt_stub.c" -o "${STAGE}/lib64/libcrypt.so.1"
+
+    rm -rf "${STUB_DIR}"
+    trap - EXIT
+else
+    cp -a "${TARGET_BINS}/lib64/"* "${STAGE}/lib64/"
+fi
+
 chmod 0755 "${STAGE}/lib64/"* || true
 for libpath in "${STAGE}/lib64/"*; do
     libname="$(basename "${libpath}")"
@@ -159,11 +214,17 @@ if command -v qemu-aarch64 >/dev/null 2>&1; then
     (
         ulimit -c 0
         qemu-aarch64 -cpu cortex-a53 -L "${STAGE}" "${STAGE}/sbin/e2fsck" -V >/dev/null
-        qemu-aarch64 -cpu cortex-a53 -L "${STAGE}" "${STAGE}/usr/bin/miniapp_cli" blacklist --json >/dev/null
+        if [ -x "${STAGE}/usr/bin/miniapp_cli" ]; then
+            qemu-aarch64 -cpu cortex-a53 -L "${STAGE}" "${STAGE}/usr/bin/miniapp_cli" blacklist --json >/dev/null
+        fi
     )
-    echo "[OK] e2fsck and miniapp_cli verified on ARMv8.0-A Cortex-A53"
+    if [ -x "${STAGE}/usr/bin/miniapp_cli" ]; then
+        echo "[OK] e2fsck and miniapp_cli verified on ARMv8.0-A Cortex-A53"
+    else
+        echo "[OK] e2fsck verified on ARMv8.0-A Cortex-A53"
+    fi
 fi
 
-echo "[*] Packing initramfs -> ${OUT}..."
-(cd "${STAGE}" && find . -print0 | cpio --null -o -H newc --owner root:root 2>/dev/null) | gzip -9 > "${OUT}"
+echo "[*] Packing initramfs -> ${OUT} (mount_mode=$(cat "${STAGE}/etc/rescue_mount_mode"))..."
+(cd "${STAGE}" && find . -print0 | cpio --null -o -H newc --owner root:root 2>/dev/null) | gzip -n -9 > "${OUT}"
 ls -lh "${OUT}"

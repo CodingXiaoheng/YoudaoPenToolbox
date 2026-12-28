@@ -71,8 +71,17 @@ impl MtpClient {
             .ok_or_else(|| {
                 #[cfg(target_os = "windows")]
                 {
+                    let cli_name = std::env::args()
+                        .next()
+                        .and_then(|s| {
+                            std::path::Path::new(&s)
+                                .file_stem()
+                                .and_then(|n| n.to_str())
+                                .map(str::to_owned)
+                        })
+                        .unwrap_or_else(|| "rk-rescue".to_string());
                     format!(
-                        "MTP storage is mounted natively in Windows Explorer ('This PC' -> {}); open Explorer or use `rk-rescue shell`",
+                        "MTP storage is mounted natively in Windows Explorer ('This PC' -> {}); open Explorer or use `{cli_name} shell`",
                         dev.product.as_deref().unwrap_or("Rockchip Rescue Device")
                     )
                 }
