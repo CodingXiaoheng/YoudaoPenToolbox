@@ -264,6 +264,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pen-web-wasm"
+version = "0.1.1"
+dependencies = [
+ "pen-pm-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zip",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -287,7 +298,9 @@ version = "0.1.1"
 dependencies = [
  "pen-pm-core",
  "rk-rescue-core",
+ "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

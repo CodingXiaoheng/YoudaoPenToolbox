@@ -5,4 +5,5 @@ members = [
     "host/rk-rescue-core",
     "host/rk-rescue-cli",
     "host/rk-rescue-jni",
+    "host/pen-web-wasm",
 ]
