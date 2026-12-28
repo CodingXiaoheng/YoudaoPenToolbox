@@ -20,9 +20,10 @@
 | SoC | USB Maskrom PID | 覆盖机型 | 原厂 `packages.json` 布局 |
 | :--- | :--- | :--- | :--- |
 | **RK3566** | `2207:350a` | **有道词典笔 P5** (`almond_platform`)<br>**有道词典笔 X3S** (`x3s_platform`) | 单层：`/userdisk/miniapp/data/mini_app/pkg/packages.json` |
-| **RK3562** | `2207:350d` | **有道词典笔 X7 Pro / 长续航版** (`popcorn` / `y02_1`)<br>**有道词典笔 X7** (`orange`)<br>**有道词典笔 X6 Pro 64位版** (`melon_pro`)<br>**有道词典笔 P6** (`olive`) | 双层：`/userdata/miniapp/data/mini_app/pkg/packages.json` + `/userdisk/secondary/miniapp/data/mini_app/pkg/` |
+| **RK3562** | `2207:350d` | **有道词典笔 X6 Pro 64位版** (`melon_pro`) | 单层：`/userdisk/miniapp/data/mini_app/pkg/packages.json` |
+| **RK3562** | `2207:350d` | **有道词典笔 X7 Pro / 长续航版** (`popcorn` / `y02_1`)<br>**有道词典笔 X7** (`orange`)<br>**有道词典笔 P6** (`olive`) | 双层：`/userdata/miniapp/data/mini_app/pkg/packages.json` + `/userdisk/secondary/miniapp/data/mini_app/pkg/` |
 
-> **说明**：老款非 RK3566/RK3562 平台（如 RK3326 的 X3、CV1826 的 X5/X6P 一代、R3 等）暂不在当前内存救援内核支持范围内。
+> **说明**：老款非 RK3566/RK3562 平台（如 RK3326 的 X3、CV1826 的 X5/X6P 一代、R3 等）暂不在当前内存救援内核支持范围内。关于 X6 Pro (`melon_pro`) PMS 单层布局及救援 `adbd` FunctionFS 排障的详细逆向笔记，见 [docs/reverse_engineering_x6p_pms_and_adbd.md](docs/reverse_engineering_x6p_pms_and_adbd.md)。
 
 ---
 

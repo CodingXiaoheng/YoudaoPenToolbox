@@ -20,7 +20,8 @@ Boot into RAM rescue **without modifying eMMC boot partitions** to safely instal
 | SoC | USB Maskrom PID | Supported Models | Stock `packages.json` Layout |
 | :--- | :--- | :--- | :--- |
 | **RK3566** | `2207:350a` | **Youdao Dictionary Pen P5** (`almond_platform`)<br>**Youdao Dictionary Pen X3S** (`x3s_platform`) | Single-tier: `/userdisk/miniapp/data/mini_app/pkg/packages.json` |
-| **RK3562** | `2207:350d` | **Youdao Dictionary Pen X7 Pro / Long-Battery** (`popcorn` / `y02_1`)<br>**Youdao Dictionary Pen X7** (`orange`)<br>**Youdao Dictionary Pen X6 Pro (64-bit)** (`melon_pro`)<br>**Youdao Dictionary Pen P6** (`olive`) | Two-tier: `/userdata/miniapp/data/mini_app/pkg/packages.json` + `/userdisk/secondary/miniapp/data/mini_app/pkg/` |
+| **RK3562** | `2207:350d` | **Youdao Dictionary Pen X6 Pro (64-bit)** (`melon_pro`) | Single-tier: `/userdisk/miniapp/data/mini_app/pkg/packages.json` |
+| **RK3562** | `2207:350d` | **Youdao Dictionary Pen X7 Pro / Long-Battery** (`popcorn` / `y02_1`)<br>**Youdao Dictionary Pen X7** (`orange`)<br>**Youdao Dictionary Pen P6** (`olive`) | Two-tier: `/userdata/miniapp/data/mini_app/pkg/packages.json` + `/userdisk/secondary/miniapp/data/mini_app/pkg/` |
 
 > **Scope note**: Older non-RK3566/RK3562 models (e.g., RK3326 X3, CV1826 X5 / X6P Gen1, R3) are not currently covered by this RAM rescue kernel.
 
