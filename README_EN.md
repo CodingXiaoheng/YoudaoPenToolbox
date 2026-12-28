@@ -30,7 +30,7 @@ Boot into RAM rescue **without modifying eMMC boot partitions** to safely instal
 ## Key Features
 
 ### 1. Rootless Android OTG One-Click RAM Rescue
-- Native Jetpack Compose + Rust JNI (`arm64-v8a` / `x86_64`) drives the full `Loader → Maskrom → 0x0471 DDR → 0x0472 RAM U-Boot → Fastboot → RAM Rescue (2207:0011, MTP + unauthenticated Root ADB)` sequence over Android USB Host OTG.
+- Native Jetpack Compose + Rust JNI (`arm64-v8a` / `x86_64`) drives the full `Loader → Maskrom → 0x0471 DDR → 0x0472 RAM U-Boot → Fastboot → RAM Rescue (2207:0019, MTP + unauthenticated Root ADB)` sequence over Android USB Host OTG.
 - Kernel and initramfs execute exclusively in RAM with zero eMMC bootloader modification and hardware watchdog safety.
 
 ### 2. Shared Offline `miniapp_cli` (Stock `libfalcon.so` PMS Parity)

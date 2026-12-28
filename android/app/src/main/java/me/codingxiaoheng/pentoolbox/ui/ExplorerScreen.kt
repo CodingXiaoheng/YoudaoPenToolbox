@@ -155,7 +155,7 @@ fun ExplorerScreen(vm: MainViewModel) {
         if (!rescueReady) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "请先进入救援模式 (2207:0011) 后浏览和编辑设备分区文件。",
+                    "请先进入救援模式 (2207:0019) 后浏览和编辑设备分区文件。",
                     modifier = Modifier.padding(16.dp),
                 )
             }

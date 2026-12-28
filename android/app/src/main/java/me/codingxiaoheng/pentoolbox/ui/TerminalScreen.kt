@@ -122,7 +122,7 @@ fun TerminalScreen(vm: MainViewModel) {
             if (history.isEmpty()) {
                 item {
                     Text(
-                        if (rescueReady) "免授权 Root Shell 已就绪，请输入命令或点击上方快捷指令。" else "等待进入救援模式 (2207:0011)...",
+                        if (rescueReady) "免授权 Root Shell 已就绪，请输入命令或点击上方快捷指令。" else "等待进入救援模式 (2207:0019)...",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         color = Color(0xFF8C98A9),

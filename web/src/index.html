@@ -128,7 +128,7 @@
         <div class="card">
           <div class="card-head">
             <h3>救援态快捷操作</h3>
-            <span id="quick-hint" class="muted small">进入救援模式 (2207:0011) 后可用</span>
+            <span id="quick-hint" class="muted small">进入救援模式 (2207:0019) 后可用</span>
           </div>
           <div class="chip-actions">
             <button id="btn-slot-info" class="chip-btn" disabled>A/B 槽位</button>
@@ -144,7 +144,7 @@
           <div class="accordion-body">
             <ul>
               <li><strong>macOS / Android Chrome &amp; Edge</strong>：全阶段免驱直连。部分手机（如 OPPO / 一加 / ColorOS）请先开启系统「OTG 连接」开关。</li>
-              <li><strong>Windows 10 / 11</strong>：救援态（<code>2207:0011</code>）内置 <code>MSFT100</code> 免驱枚举；若 Loader / Maskrom 阶段曾安装瑞芯微官方 <code>rockusb.sys</code>，WebUSB 无法直接调用该私有驱动，可使用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将接口切换为 <code>WinUSB</code>，或直接下载免驱桌面版 <code>pen-toolbox.exe</code>。</li>
+              <li><strong>Windows 10 / 11</strong>：救援态（<code>2207:0019</code>）内置 <code>MSFT100</code> 免驱枚举；若 Loader / Maskrom 阶段曾安装瑞芯微官方 <code>rockusb.sys</code>，WebUSB 无法直接调用该私有驱动，可使用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将接口切换为 <code>WinUSB</code>，或直接下载免驱桌面版 <code>pen-toolbox.exe</code>。</li>
               <li><strong>Linux</strong>：如遇权限拒绝，请添加以下 udev 规则后重插数据线：
                 <div class="code-copy-row">
                   <code id="udev-rule-text">SUBSYSTEM=="usb", ATTR{idVendor}=="2207", MODE="0666", GROUP="plugdev"</code>
@@ -201,7 +201,7 @@
 
           <div id="apps-not-ready" class="empty-box">
             <h3>尚未进入内存救援模式</h3>
-            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0011) 后管理笔上应用。上方仍可随时预检本地 <code>.amr</code> 安装包。</p>
+            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0019) 后管理笔上应用。上方仍可随时预检本地 <code>.amr</code> 安装包。</p>
           </div>
 
           <div id="apps-toolbar" class="toolbar hidden">
@@ -247,7 +247,7 @@
 
           <div id="backup-not-ready" class="empty-box">
             <h3>尚未进入内存救援模式</h3>
-            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0011)，然后即可浏览并流式备份固件镜像与日志。</p>
+            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0019)，然后即可浏览并流式备份固件镜像与日志。</p>
           </div>
 
           <div id="backup-content" class="hidden">
@@ -281,7 +281,7 @@
           <div id="subtab-explorer" class="subtab-panel active">
             <div id="explorer-not-ready" class="empty-box">
               <h3>尚未进入内存救援模式</h3>
-              <p class="muted">请先进入救援模式 (2207:0011) 后浏览和编辑设备分区文件。</p>
+              <p class="muted">请先进入救援模式 (2207:0019) 后浏览和编辑设备分区文件。</p>
             </div>
             <div id="explorer-content" class="hidden">
               <div class="explorer-bar">
@@ -311,7 +311,7 @@
             </div>
             <div id="terminal-chips" class="chip-actions scroll-x"></div>
             <div id="terminal-output" class="terminal-box">
-              <div class="term-muted">等待进入救援模式 (2207:0011)...</div>
+              <div class="term-muted">等待进入救援模式 (2207:0019)...</div>
             </div>
             <form id="terminal-form" class="terminal-form">
               <input id="terminal-input" type="text" class="input mono" placeholder="输入 shell 命令（支持 ↑ / ↓ 历史）…" autocomplete="off" disabled>

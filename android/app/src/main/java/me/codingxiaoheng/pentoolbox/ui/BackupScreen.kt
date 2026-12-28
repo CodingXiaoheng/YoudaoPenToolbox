@@ -168,7 +168,7 @@ fun BackupScreen(vm: MainViewModel) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "请先在“救援引导”页面启动进入救援模式 (2207:0011)，然后即可浏览并流式备份固件镜像与日志。",
+                        "请先在“救援引导”页面启动进入救援模式 (2207:0019)，然后即可浏览并流式备份固件镜像与日志。",
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )

@@ -371,7 +371,7 @@ export class RescueService {
         let expectedModes = ['Maskrom', 'Loader', 'Fastboot', 'RescueMtpAdb', 'StockAdb'];
         let percent = 5;
         if (ctx.bootedFastboot) {
-          nextStageLabel = '内存救援系统 (2207:0011)';
+          nextStageLabel = '内存救援系统 (2207:0019)';
           expectedModes = ['RescueMtpAdb'];
           percent = 94;
         } else if (ctx.uploadedMaskrom) {
@@ -522,14 +522,14 @@ export class RescueService {
         ctx.bootedFastboot = true;
         await this._detachCurrentHandle();
         this.activeUsb = null;
-        onProgress(92, '救援内核已在内存中启动，等待 MTP+ADB (2207:0011) 就绪...');
+        onProgress(92, '救援内核已在内存中启动，等待 MTP+ADB (2207:0019) 就绪...');
         await new Promise((r) => setTimeout(r, 1500));
         const next = await this._waitForNextAuthorized(['RescueMtpAdb'], 12000);
         if (next) {
           await this.attachDevice(next);
           continue;
         }
-        return { status: 'need_auth', nextStageLabel: '内存救援系统 (2207:0011)', expectedModes: ['RescueMtpAdb'], percent: 94 };
+        return { status: 'need_auth', nextStageLabel: '内存救援系统 (2207:0019)', expectedModes: ['RescueMtpAdb'], percent: 94 };
       }
 
       throw new Error(`当前设备状态 (${dev.mode}) 无法自动推进，请重新连接或刷新状态`);
@@ -538,7 +538,7 @@ export class RescueService {
 
   _requireAdb() {
     if (!this.adb || !this.adb.connected) {
-      throw new Error('尚未进入内存救援模式 (2207:0011)');
+      throw new Error('尚未进入内存救援模式 (2207:0019)');
     }
     return this.adb;
   }

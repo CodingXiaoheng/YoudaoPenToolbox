@@ -337,6 +337,11 @@ mod tests {
             },
         ];
         assert_eq!(
+            classify_rockchip_device(0x2207, 0x0019, 0x0200, &rescue_ifaces),
+            Some(DeviceMode::RescueMtpAdb)
+        );
+        // Legacy rescue PID 0x0011 remains supported as well
+        assert_eq!(
             classify_rockchip_device(0x2207, 0x0011, 0x0200, &rescue_ifaces),
             Some(DeviceMode::RescueMtpAdb)
         );
@@ -392,18 +397,33 @@ mod tests {
         let d = parse_raw_descriptors(&raw_fb, None, None, None).unwrap();
         assert_eq!(d.mode, DeviceMode::Fastboot);
 
-        let raw_mtp_adb = make_raw_desc(
+        let raw_mtp_adb_stock = make_raw_desc(
             0x2207, 0x0011, 0x0200,
             &[
                 (0, 0x06, 0x01, 0x01, &[(0x81, 0x02), (0x01, 0x02), (0x83, 0x03)]),
                 (1, 0xFF, 0x42, 0x01, &[(0x82, 0x02), (0x02, 0x02)]),
             ],
         );
-        let d_stock = parse_raw_descriptors(&raw_mtp_adb, Some("Youdao".into()), Some("Pen".into()), None).unwrap();
+        let d_stock = parse_raw_descriptors(&raw_mtp_adb_stock, Some("Youdao".into()), Some("Pen".into()), None).unwrap();
         assert_eq!(d_stock.mode, DeviceMode::StockAdb);
 
+        let d_legacy_rescue = parse_raw_descriptors(
+            &raw_mtp_adb_stock,
+            Some("Rockchip_Rescue".into()),
+            Some("Rockchip Generic Rescue".into()),
+            Some("RK-LEGACY".into()),
+        ).unwrap();
+        assert_eq!(d_legacy_rescue.mode, DeviceMode::RescueMtpAdb);
+
+        let raw_mtp_adb_rescue = make_raw_desc(
+            0x2207, 0x0019, 0x0200,
+            &[
+                (0, 0x06, 0x01, 0x01, &[(0x81, 0x02), (0x01, 0x02), (0x83, 0x03)]),
+                (1, 0xFF, 0x42, 0x01, &[(0x82, 0x02), (0x02, 0x02)]),
+            ],
+        );
         let d_rescue = parse_raw_descriptors(
-            &raw_mtp_adb,
+            &raw_mtp_adb_rescue,
             Some("Rockchip_Rescue".into()),
             Some("Rockchip Generic Rescue".into()),
             Some("RK-123".into()),

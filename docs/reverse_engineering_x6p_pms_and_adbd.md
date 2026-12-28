@@ -138,7 +138,37 @@
 
 ---
 
-## 4. 常用 IDA Pro 9.3 无头批处理复现命令
+## 4. Linux 桌面 `libmtp` (`kiod6` / `gvfsd-mtp`) 重置复合 USB 导致 `adb` 静默掉线
+
+在修复上述三个 Bug 后，实机闲置约 6 分钟（桌面 KDE Dolphin 打开 `mtp:udi=.../usb3/3-2/`，后台 `/usr/lib/kf6/kiod6` 加载 `kmtpd.so` → `/usr/lib/libmtp.so.9.4.0`）再次出现 `adb devices` 变空。
+
+### 4.1 现场日志 (`/tmp/adb.0.log`)
+```text
+12-28 20:46:55.669 210072 210074 W adb : usb_linux.cpp:694 Netlink: DEVTYPE not found
+12-28 20:46:55.669 210072 210077 I adb : transport.cpp:1171 RK-RK3562-GENERIC-RESCUE-524B35620200: connection terminated: read failed
+```
+
+### 4.2 IDA Pro 9.3 反编译结论
+
+1. **`/usr/lib/libmtp.so.9.4.0` (`close_usb` @ `0x24ba0`)**：
+   - `LIBMTP_Release_Device`（`kiod6` / `gvfsd-mtp` 会话空闲超时或关闭时调用）在 `libusb_release_interface` 后检查 `device_flags & 0x10000000`（`DEVICE_FLAG_FORCE_RESET_ON_CLOSE`）。
+   - 若该位置位，则对**整个复合 USB 设备**调用 `libusb_reset_device(devh)`（底层 `ioctl(fd, USBDEVFS_RESET)`）。
+2. **两个独立触发源都会置位 `0x18008106`（含 `0x10000000`）**：
+   - **触发源 1（VID:PID 冲突）**：`libmtp` 内置表（`libmtp.so.9.4.0` 偏移 `0x4f4e8`、`69-libmtp.hwdb`）硬编码了 `0x2207:0x0011`（`"Fuzhou Rockchip Electronics Company SmartTab"`）并赋 `device_flags = 0x18008106`（`DEVICE_FLAGS_ANDROID_BUGS`）。
+   - **触发源 2（`VendorExtensionDesc` 含 `"android.com"`）**：`LIBMTP_Open_Raw_Device_Uncached`（`0xf360`）解析 `OP_GET_DEVICE_INFO` 的 `VendorExtensionDesc`；只要任意分号分隔项等于 `"android.com"`，即使 VID:PID 不在表中，也会动态执行 `device_flags |= 0x18008106` 并打印 `"Android device detected, assigning default bug flags"`。
+   - 经反编译 `LIBMTP_Check_Capability` 验证，`0x95C1..0x95C5`（部分读写/编辑能力）仅检查 `SUPPORTED_OPS`，不依赖 `VendorExtensionDesc`。
+3. **宿主 `/usr/bin/adb` (`37.0.0-android-tools`, `usb_linux.cpp` `device_poll_thread` @ `0x89560`)**：
+   - 仅在 `adb server` 启动时扫描一次 `/dev/bus/usb`，之后依赖 `AF_NETLINK` (`NETLINK_KOBJECT_UEVENT`)，且只响应 `SUBSYSTEM=="usb"`、`DEVTYPE=="usb_device"`、`ACTION=="add"`。
+   - `USBDEVFS_RESET` 会直接打死 `adb` 正在读的 bulk IN URB 并销毁 USB `atransport`（USB transport 不做自动重连），但内核 `usb_reset_device()` **保留原 `devnum`**，只发送 `DEVTYPE=usb_interface` 的 `unbind`/`bind` uevent（触发 `Netlink: DEVTYPE not found`），导致宿主 `adb` 永久失明直到 `adb kill-server` 或物理重插。
+
+### 4.3 根治方案
+- **`firmware/device-tools/mtp-responder/src/protocol.rs`**：将 `build_device_info()` 的 `VendorExtensionDesc` 由 `"microsoft.com: 1.0; android.com: 1.0;"` 改为 `"microsoft.com: 1.0;"`，消除动态 `0x18008106` 触发。
+- **`firmware/initramfs_overlay/init` & `profiles/*/profile.json`**：将救援态 `idProduct` 由 `0x0011` 切换为 `0x0019`（不在 `libmtp` / `69-libmtp.hwdb` 异常表中，也不与原厂 `2207:0011` 冲突）。
+- **免驱与兼容矩阵保持不变**：Linux 仍由 `69-libmtp.rules` + `mtp-probe` 通过接口描述字符串 `"MTP"` 自动识别，Windows 仍走 `MSFT100`，`adb` 匹配接口类 `FF/42/01`，Android `device_filter.xml` 与 WebUSB 均按 VID `0x2207` 过滤；宿主与 Web 端 `classify_rockchip_device` 同时兼容 `2207:0019` 与旧版 `2207:0011`。
+
+---
+
+## 5. 常用 IDA Pro 9.3 无头批处理复现命令
 
 ```bash
 # 对 libfalcon.so 的 PMS/BootStrap 函数做批量反编译

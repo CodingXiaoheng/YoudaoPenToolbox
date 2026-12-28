@@ -337,7 +337,7 @@ fun BootScreen(vm: MainViewModel) {
                 }
                 if (!rescueReady) {
                     Text(
-                        "进入救援模式 (2207:0011) 后可用。",
+                        "进入救援模式 (2207:0019) 后可用。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

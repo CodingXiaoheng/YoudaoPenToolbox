@@ -97,7 +97,13 @@ PRODUCT=$(sed -n 's/.*"detected_board_model": "\([^"]*\)".*/\1/p' /run/rescue_de
 GADGET=/sys/kernel/config/usb_gadget/rescue
 mkdir -p "${GADGET}"
 echo 0x2207 > "${GADGET}/idVendor"
-echo 0x0011 > "${GADGET}/idProduct"
+# Use 0x0019 instead of 0x0011: libmtp hardcodes 2207:0011 ("Rockchip SmartTab")
+# with device_flags=0x18008106 (DEVICE_FLAG_FORCE_RESET_ON_CLOSE=0x10000000),
+# causing kiod6/gvfsd-mtp to send USBDEVFS_RESET on close and drop host adb.
+# 0x0019 also avoids Windows usbflags collisions with stock OS (2207:0011) while
+# remaining auto-detected via mtp-probe ("MTP"), MSFT100, ADB class FF/42/01,
+# Android device_filter.xml (VID 0x2207), and WebUSB (vendorId 0x2207).
+echo 0x0019 > "${GADGET}/idProduct"
 echo 0x0200 > "${GADGET}/bcdUSB"
 echo 0x0310 > "${GADGET}/bcdDevice"
 

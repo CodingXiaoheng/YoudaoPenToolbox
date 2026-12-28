@@ -228,7 +228,7 @@ function renderDeviceState() {
   toggleBtn('btn-refresh-backup', ready);
   toggleBtn('terminal-input', ready && !state.terminalBusy);
   toggleBtn('btn-terminal-run', ready && !state.terminalBusy);
-  $('quick-hint').textContent = ready ? '救援模式已就绪，可直接执行操作' : '进入救援模式 (2207:0011) 后可用';
+  $('quick-hint').textContent = ready ? '救援模式已就绪，可直接执行操作' : '进入救援模式 (2207:0019) 后可用';
 
   $('apps-not-ready').classList.toggle('hidden', ready);
   $('apps-toolbar').classList.toggle('hidden', !ready);
@@ -1006,7 +1006,7 @@ function renderTerminalHistory() {
   const out = $('terminal-output');
   out.innerHTML = '';
   if (state.terminalHistory.length === 0) {
-    out.innerHTML = `<div class="term-muted">${isRescueReady() ? '免授权 Root Shell 已就绪，请输入命令或点击上方快捷指令。' : '等待进入救援模式 (2207:0011)...'}</div>`;
+    out.innerHTML = `<div class="term-muted">${isRescueReady() ? '免授权 Root Shell 已就绪，请输入命令或点击上方快捷指令。' : '等待进入救援模式 (2207:0019)...'}</div>`;
     return;
   }
   for (const item of state.terminalHistory) {

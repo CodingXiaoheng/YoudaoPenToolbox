@@ -143,7 +143,7 @@ pub fn enumerate_devices() -> Result<Vec<UsbDeviceInfo>, String> {
         }
         interfaces.sort_by_key(|i| i.iface_num);
 
-        // If on Rockchip P5 stock OS (vid=2207 pid=0011) vs our Rescue gadget (manufacturer="Rockchip_Rescue")
+        // Distinguish stock OS (e.g. 2207:0011) from our Rescue gadget (2207:0019, legacy 2207:0011, manufacturer="Rockchip_Rescue")
         let Some(mut mode) = classify_rockchip_device(vid, pid, bcd_usb, &interfaces) else {
             continue;
         };

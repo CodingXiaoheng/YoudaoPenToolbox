@@ -61,7 +61,7 @@ pub(super) fn require_rescue_dev() -> Result<UsbDeviceInfo, String> {
     let devs = rk_rescue_core::scan_devices()?;
     devs.into_iter()
         .find(|d| d.mode == DeviceMode::RescueMtpAdb)
-        .ok_or_else(|| "尚未检测到处于内存救援模式 (2207:0011) 的设备".to_string())
+        .ok_or_else(|| "尚未检测到处于内存救援模式 (2207:0019) 的设备".to_string())
 }
 
 pub(super) fn api_init(stream: &mut TcpStream, ctx: &ServerContext) -> Result<(), String> {

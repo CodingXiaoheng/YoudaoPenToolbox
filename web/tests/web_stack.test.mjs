@@ -222,13 +222,22 @@ test('USB transport: reconstructBcdUsb and classifyUsbDevice', () => {
   assert.equal(classifyUsbDevice(stock), 'StockAdb');
 
   const rescue = makeFakeUsbDev({
-    vid: 0x2207, pid: 0x0011, mfg: 'Rockchip_Rescue', prod: 'Rockchip Generic Rescue',
+    vid: 0x2207, pid: 0x0019, mfg: 'Rockchip_Rescue', prod: 'Rockchip Generic Rescue',
     ifaces: [
       { num: 0, cls: 0x06, sub: 0x01, proto: 0x01, eps: [{ num: 1, dir: 'in' }, { num: 1, dir: 'out' }] },
       { num: 1, cls: 0xff, sub: 0x42, proto: 0x01, eps: [{ num: 2, dir: 'in' }, { num: 2, dir: 'out' }] },
     ],
   });
   assert.equal(classifyUsbDevice(rescue), 'RescueMtpAdb');
+
+  const legacyRescue = makeFakeUsbDev({
+    vid: 0x2207, pid: 0x0011, mfg: 'Rockchip_Rescue', prod: 'Rockchip Generic Rescue',
+    ifaces: [
+      { num: 0, cls: 0x06, sub: 0x01, proto: 0x01, eps: [{ num: 1, dir: 'in' }, { num: 1, dir: 'out' }] },
+      { num: 1, cls: 0xff, sub: 0x42, proto: 0x01, eps: [{ num: 2, dir: 'in' }, { num: 2, dir: 'out' }] },
+    ],
+  });
+  assert.equal(classifyUsbDevice(legacyRescue), 'RescueMtpAdb');
 });
 
 test('Rockusb protocol: readChipInfo, resetToMaskrom, maskromDownload', async () => {

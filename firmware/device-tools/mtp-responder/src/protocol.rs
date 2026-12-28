@@ -229,7 +229,13 @@ pub fn build_device_info(product: &str, serial: &str) -> Vec<u8> {
     w.u16(100); // StandardVersion = 1.00
     w.u32(0x0000_0006); // VendorExtensionID = Microsoft/MTP
     w.u16(100); // VendorExtensionVersion = 1.00
-    w.mtp_str("microsoft.com: 1.0; android.com: 1.0;");
+    // Do NOT include "android.com: 1.0;" here: libmtp's
+    // LIBMTP_Open_Raw_Device_Uncached matches "android.com" in
+    // VendorExtensionDesc and forces device_flags |= 0x18008106
+    // (including DEVICE_FLAG_FORCE_RESET_ON_CLOSE = 0x10000000), which makes
+    // kiod6/gvfsd-mtp issue USBDEVFS_RESET on close and permanently drop host adb.
+    // Partial I/O capabilities (0x95C1..0x95C5) are checked via SUPPORTED_OPS.
+    w.mtp_str("microsoft.com: 1.0;");
     w.u16(0); // FunctionalMode = Standard
     w.u16_array(SUPPORTED_OPS);
     w.u16_array(&[]); // EventsSupported
@@ -264,5 +270,23 @@ mod tests {
         let (decoded, used) = parse_mtp_str(&w.buf).unwrap();
         assert_eq!(decoded, "boot_b.img");
         assert_eq!(used, w.buf.len());
+    }
+
+    #[test]
+    fn device_info_avoids_libmtp_android_reset_flag() {
+        let info = build_device_info("Test Device", "RK-TEST-001");
+        // Skip StandardVersion (2) + VendorExtensionID (4) + VendorExtensionVersion (2)
+        let (ext_desc, _) = parse_mtp_str(&info[8..]).unwrap();
+        assert!(ext_desc.contains("microsoft.com: 1.0;"));
+        assert!(!ext_desc.contains("android.com"));
+        for op in [
+            OP_GET_PARTIAL_OBJECT_64,
+            OP_SEND_PARTIAL_OBJECT,
+            OP_TRUNCATE_OBJECT,
+            OP_BEGIN_EDIT_OBJECT,
+            OP_END_EDIT_OBJECT,
+        ] {
+            assert!(SUPPORTED_OPS.contains(&op));
+        }
     }
 }

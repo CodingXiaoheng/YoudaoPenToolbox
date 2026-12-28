@@ -178,7 +178,7 @@ fun AppManagerScreen(vm: MainViewModel) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("未进入内存救援模式", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "请先在「连接救援」页面将词典笔关机、按住【功能键】连接手机 OTG，启动内存救援模式 (2207:0011) 后再管理应用。",
+                        "请先在「连接救援」页面将词典笔关机、按住【功能键】连接手机 OTG，启动内存救援模式 (2207:0019) 后再管理应用。",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = { amrPicker.launch(arrayOf("*/*")) }) {

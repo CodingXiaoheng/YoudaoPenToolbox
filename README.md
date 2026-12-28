@@ -30,7 +30,7 @@
 ## 核心特性
 
 ### 1. Android 手机 OTG 一键内存救援（免 Root）
-- 原生 Jetpack Compose + Rust JNI（`arm64-v8a` / `x86_64`），直接通过 Android USB Host OTG 走完 `Loader → Maskrom → 0x0471 DDR → 0x0472 RAM U-Boot → Fastboot → 内存救援系统 (2207:0011, MTP + 免授权 Root ADB)`。
+- 原生 Jetpack Compose + Rust JNI（`arm64-v8a` / `x86_64`），直接通过 Android USB Host OTG 走完 `Loader → Maskrom → 0x0471 DDR → 0x0472 RAM U-Boot → Fastboot → 内存救援系统 (2207:0019, MTP + 免授权 Root ADB)`。
 - 救援内核与 initramfs 全程仅在 RAM 运行，不修改任何 eMMC 分区引导数据，并自带硬件看门狗保护。
 
 ### 2. 双端同源离线 `miniapp_cli`（完整兼容原厂 `libfalcon.so` PMS 契约）
