@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>有道词典笔工具箱 · WebUSB + WASM 在线版</title>
+  <meta name="description" content="免安装纯静态 WebUSB + Rust WASM 有道词典笔内存救援工具箱，支持 PC / Mac / Linux / Android 浏览器一键引导、应用管理、流式固件备份与 Root 终端。">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="./favicon.svg" alt="YoudaoPenToolbox">
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>有道词典笔工具箱</h1>
+            <span class="tag-pill">WebUSB + WASM</span>
+          </div>
+          <p class="brand-sub">支持 RK3566 / RK3562：P5 · X3S · P6 · X6 Pro 64位 · X7 · X7 Pro</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div id="conn-badge" class="status-badge badge-idle" title="USB 设备状态">○ 未连接</div>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases" target="_blank" rel="noopener">客户端下载 ↗</a>
+      </div>
+    </header>
+
+    <div id="compat-banner" class="banner hidden" role="status"></div>
+
+    <nav class="tabbar" role="tablist" aria-label="主功能导航">
+      <button class="tab-btn active" data-tab="boot" role="tab" aria-selected="true">连接救援</button>
+      <button class="tab-btn" data-tab="apps" role="tab" aria-selected="false">应用管理</button>
+      <button class="tab-btn" data-tab="backup" role="tab" aria-selected="false">备份救砖</button>
+      <button class="tab-btn" data-tab="advanced" role="tab" aria-selected="false">高级工具</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: 连接救援 -->
+      <section id="tab-boot" class="tab-panel active">
+        <div id="rescue-guide-card" class="card card-accent">
+          <div class="card-head">
+            <h2>进入内存救援模式指引</h2>
+            <span class="chip chip-ok">零 eMMC 引导改动</span>
+          </div>
+          <ol class="guide-steps">
+            <li>将词典笔<strong>彻底关机</strong>；</li>
+            <li><strong>按住词典笔【功能键】不放</strong>，使用数据线连接电脑或手机 OTG（识别为 Rockusb Loader / Maskrom）；</li>
+            <li>点击下方<strong>「一键启动内存救援环境」</strong>（全程仅在 RAM 运行，带硬件看门狗保护）。</li>
+          </ol>
+          <p id="stock-adb-tip" class="hint-error hidden">
+            提示：当前检测到系统态 ADB。原厂词典笔固件 ADB 协议可能非标准，若直接引导失败，请关机后按住【功能键】插线进入 Loader 模式。
+          </p>
+        </div>
+
+        <div id="rescue-ready-bar" class="card card-success hidden">
+          <div class="ready-row">
+            <div>
+              <h2 id="ready-title">内存救援环境已就绪</h2>
+              <p id="ready-meta" class="muted mono"></p>
+            </div>
+            <button id="btn-reboot-normal-top" class="btn btn-primary">安全重启回原系统</button>
+          </div>
+        </div>
+
+        <div class="grid-two">
+          <!-- USB 设备状态卡 -->
+          <div class="card">
+            <div class="card-head">
+              <h3>USB 设备状态</h3>
+              <div class="btn-group">
+                <button id="btn-select-usb" class="btn btn-secondary btn-sm">选择 USB 设备</button>
+                <button id="btn-refresh-usb" class="btn btn-ghost btn-sm">刷新</button>
+              </div>
+            </div>
+            <div id="usb-status-body" class="usb-body">
+              <div class="empty-inline">未检测到已授权设备，请点击「选择 USB 设备」或直接点击「一键启动内存救援环境」。</div>
+            </div>
+            <div id="stage-auth-prompt" class="stage-auth hidden">
+              <p id="stage-auth-text" class="stage-auth-msg"></p>
+              <button id="btn-stage-auth" class="btn btn-primary btn-pulse">点击授权下一步设备并继续</button>
+            </div>
+          </div>
+
+          <!-- 机型 Profile 与一键引导 -->
+          <div class="card">
+            <div class="card-head">
+              <h3>机型配置 (Profile)</h3>
+              <label class="btn btn-ghost btn-sm file-btn">
+                导入 Profile (.zip)
+                <input id="input-profile-zip" type="file" accept=".zip" hidden>
+              </label>
+            </div>
+            <div class="field">
+              <label for="select-profile" class="sr-only">选择机型 Profile</label>
+              <select id="select-profile" class="select">
+                <option value="">自动智能探测 (RK3566 / RK3562)</option>
+              </select>
+            </div>
+            <p class="muted small">首次引导某芯片平台时会自动下载约 16 MiB 救援镜像并经 WASM SHA-256 校验后缓存至浏览器。</p>
+            <button id="btn-boot-start" class="btn btn-primary btn-lg btn-block">一键启动内存救援环境</button>
+            <div id="boot-progress-wrap" class="progress-wrap hidden">
+              <div class="progress-bar"><div id="boot-progress-fill" class="progress-fill" style="width:0%"></div></div>
+              <div id="boot-progress-text" class="muted small mono">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 引导步骤可视化 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>引导阶段状态</h3>
+            <span class="muted small">首次切换 USB PID 时按提示点击授权一次即可</span>
+          </div>
+          <div class="stepper" id="boot-stepper">
+            <div class="step" data-step="loader"><span class="step-dot">1</span><span>Loader</span></div>
+            <div class="step-line"></div>
+            <div class="step" data-step="maskrom"><span class="step-dot">2</span><span>Maskrom</span></div>
+            <div class="step-line"></div>
+            <div class="step" data-step="fastboot"><span class="step-dot">3</span><span>Fastboot</span></div>
+            <div class="step-line"></div>
+            <div class="step" data-step="rescue"><span class="step-dot">4</span><span>救援就绪</span></div>
+          </div>
+        </div>
+
+        <!-- 救援快捷操作 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>救援态快捷操作</h3>
+            <span id="quick-hint" class="muted small">进入救援模式 (2207:0011) 后可用</span>
+          </div>
+          <div class="chip-actions">
+            <button id="btn-slot-info" class="chip-btn" disabled>A/B 槽位</button>
+            <button id="btn-remount-rw" class="chip-btn" disabled>全部挂载 RW</button>
+            <button id="btn-remount-ro" class="chip-btn" disabled>全部挂载 RO</button>
+            <button id="btn-reboot-menu" class="chip-btn" disabled>更多重启目标…</button>
+          </div>
+        </div>
+
+        <!-- 驱动与平台提示 -->
+        <details class="card accordion">
+          <summary>驱动与系统连接说明（macOS / Android / Windows / Linux）</summary>
+          <div class="accordion-body">
+            <ul>
+              <li><strong>macOS / Android Chrome &amp; Edge</strong>：全阶段免驱直连。部分手机（如 OPPO / 一加 / ColorOS）请先开启系统「OTG 连接」开关。</li>
+              <li><strong>Windows 10 / 11</strong>：救援态（<code>2207:0011</code>）内置 <code>MSFT100</code> 免驱枚举；若 Loader / Maskrom 阶段曾安装瑞芯微官方 <code>rockusb.sys</code>，WebUSB 无法直接调用该私有驱动，可使用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将接口切换为 <code>WinUSB</code>，或直接下载免驱桌面版 <code>pen-toolbox.exe</code>。</li>
+              <li><strong>Linux</strong>：如遇权限拒绝，请添加以下 udev 规则后重插数据线：
+                <div class="code-copy-row">
+                  <code id="udev-rule-text">SUBSYSTEM=="usb", ATTR{idVendor}=="2207", MODE="0666", GROUP="plugdev"</code>
+                  <button id="btn-copy-udev" class="btn btn-ghost btn-sm">复制</button>
+                </div>
+              </li>
+              <li><strong>iOS / iPadOS</strong>：苹果系统限制浏览器不支持 WebUSB，无法通过数据线直连词典笔；但您仍可在本页「应用管理」中<strong>离线预检本地 .amr 包与黑名单</strong>。</li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- 引导日志 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>引导日志</h3>
+            <div class="btn-group">
+              <button id="btn-copy-boot-log" class="btn btn-ghost btn-sm">复制</button>
+              <button id="btn-clear-boot-log" class="btn btn-ghost btn-sm">清空</button>
+            </div>
+          </div>
+          <pre id="boot-log" class="log-box">等待操作...</pre>
+        </div>
+      </section>
+
+      <!-- TAB 2: 应用管理 -->
+      <section id="tab-apps" class="tab-panel">
+        <div class="card">
+          <div class="card-head wrap">
+            <div>
+              <h2>应用管理（离线 miniapp_cli）</h2>
+              <p id="apps-summary" class="muted small">内置付费应用黑名单拦截（学习计划 8001782559140681），不提供 .amr 提取导出。</p>
+            </div>
+            <div class="btn-group wrap">
+              <button id="btn-show-blacklist" class="btn btn-ghost btn-sm">查看黑名单</button>
+              <button id="btn-refresh-apps" class="btn btn-secondary btn-sm" disabled>刷新</button>
+              <label id="label-install-amr" class="btn btn-primary btn-sm file-btn">
+                安装 / 预检 AMR
+                <input id="input-amr-files" type="file" accept=".amr,.zip,*/*" multiple hidden>
+              </label>
+            </div>
+          </div>
+
+          <div id="amr-dropzone" class="dropzone">
+            拖拽本地 <code>.amr</code> 安装包到此区域进行 WASM 本地预检（支持多选，无需连接设备即可校验架构、cert 与黑名单）
+          </div>
+
+          <div id="apps-transfer-card" class="progress-card hidden">
+            <div class="progress-head">
+              <span id="apps-transfer-title">传输中…</span>
+              <span id="apps-transfer-meta" class="mono small"></span>
+            </div>
+            <div class="progress-bar"><div id="apps-transfer-fill" class="progress-fill" style="width:0%"></div></div>
+          </div>
+
+          <div id="apps-not-ready" class="empty-box">
+            <h3>尚未进入内存救援模式</h3>
+            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0011) 后管理笔上应用。上方仍可随时预检本地 <code>.amr</code> 安装包。</p>
+          </div>
+
+          <div id="apps-toolbar" class="toolbar hidden">
+            <input id="apps-search" type="search" class="input" placeholder="搜索应用名或 appid…">
+            <div class="chip-actions" id="apps-filters">
+              <button class="filter-chip active" data-filter="third">第三方 (<span id="count-third">0</span>)</button>
+              <button class="filter-chip" data-filter="all">全部 (<span id="count-all">0</span>)</button>
+              <button class="filter-chip" data-filter="system">原厂系统 (<span id="count-sys">0</span>)</button>
+            </div>
+          </div>
+
+          <div id="apps-list" class="apps-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 备份救砖 -->
+      <section id="tab-backup" class="tab-panel">
+        <div class="card">
+          <div class="card-head wrap">
+            <div>
+              <h2>固件备份与诊断日志</h2>
+              <p id="backup-transport-meta" class="muted small">桌面 Chrome / Edge 支持流式直写磁盘（&gt;4 GiB 安全），同步计算 WASM SHA-256。</p>
+            </div>
+            <button id="btn-refresh-backup" class="btn btn-secondary btn-sm" disabled>刷新列表</button>
+          </div>
+
+          <div id="backup-transfer-card" class="progress-card hidden">
+            <div class="progress-head">
+              <span id="backup-transfer-title">导出中…</span>
+              <button id="btn-cancel-backup" class="btn btn-ghost btn-sm">取消</button>
+            </div>
+            <div class="progress-bar"><div id="backup-transfer-fill" class="progress-fill" style="width:0%"></div></div>
+            <div id="backup-transfer-meta" class="mono small muted"></div>
+          </div>
+
+          <div id="backup-checksum-card" class="checksum-card hidden">
+            <div>
+              <strong id="checksum-name"></strong>
+              <div id="checksum-value" class="mono small break-all"></div>
+            </div>
+            <button id="btn-copy-checksum" class="btn btn-ghost btn-sm">复制 SHA-256</button>
+          </div>
+
+          <div id="backup-not-ready" class="empty-box">
+            <h3>尚未进入内存救援模式</h3>
+            <p class="muted">请先在「连接救援」页面启动进入救援模式 (2207:0011)，然后即可浏览并流式备份固件镜像与日志。</p>
+          </div>
+
+          <div id="backup-content" class="hidden">
+            <h3 class="section-title">设备诊断日志</h3>
+            <div id="backup-logs-list" class="list-stack"></div>
+
+            <h3 class="section-title">整盘与引导链镜像</h3>
+            <div id="backup-whole-list" class="list-stack"></div>
+
+            <div class="section-head">
+              <h3 class="section-title">单分区镜像 (<span id="backup-part-count">0</span>)</h3>
+              <button id="btn-backup-batch" class="btn btn-primary btn-sm hidden">批量导出选中 (0)</button>
+            </div>
+            <div id="backup-part-list" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 高级工具 -->
+      <section id="tab-advanced" class="tab-panel">
+        <div class="card">
+          <div class="card-head wrap">
+            <div class="chip-actions">
+              <button class="filter-chip active" data-subtab="explorer">分区文件管理</button>
+              <button class="filter-chip" data-subtab="terminal">Root 终端</button>
+            </div>
+            <span class="muted small">高级模式直接读写词典笔分区，请勿随意删除 system 或 userdata 关键文件。</span>
+          </div>
+
+          <!-- 子面板: 文件管理器 -->
+          <div id="subtab-explorer" class="subtab-panel active">
+            <div id="explorer-not-ready" class="empty-box">
+              <h3>尚未进入内存救援模式</h3>
+              <p class="muted">请先进入救援模式 (2207:0011) 后浏览和编辑设备分区文件。</p>
+            </div>
+            <div id="explorer-content" class="hidden">
+              <div class="explorer-bar">
+                <div id="explorer-breadcrumbs" class="breadcrumbs"></div>
+                <div class="btn-group">
+                  <button id="btn-explorer-up" class="btn btn-ghost btn-sm hidden">上级</button>
+                  <button id="btn-explorer-refresh" class="btn btn-secondary btn-sm">刷新</button>
+                  <button id="btn-explorer-mkdir" class="btn btn-ghost btn-sm hidden">新建文件夹</button>
+                  <label id="label-explorer-upload" class="btn btn-primary btn-sm file-btn hidden">
+                    上传文件
+                    <input id="input-explorer-upload" type="file" hidden>
+                  </label>
+                </div>
+              </div>
+              <div id="explorer-list" class="list-stack"></div>
+            </div>
+          </div>
+
+          <!-- 子面板: Root 终端 -->
+          <div id="subtab-terminal" class="subtab-panel">
+            <div class="terminal-head">
+              <span id="terminal-cwd" class="mono small muted">uid=0 · cwd=/</span>
+              <div class="btn-group">
+                <button id="btn-terminal-copy" class="btn btn-ghost btn-sm">复制输出</button>
+                <button id="btn-terminal-clear" class="btn btn-ghost btn-sm">清屏</button>
+              </div>
+            </div>
+            <div id="terminal-chips" class="chip-actions scroll-x"></div>
+            <div id="terminal-output" class="terminal-box">
+              <div class="term-muted">等待进入救援模式 (2207:0011)...</div>
+            </div>
+            <form id="terminal-form" class="terminal-form">
+              <input id="terminal-input" type="text" class="input mono" placeholder="输入 shell 命令（支持 ↑ / ↓ 历史）…" autocomplete="off" disabled>
+              <button id="btn-terminal-run" type="submit" class="btn btn-primary" disabled>执行</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>YoudaoPenToolbox · 纯前端 WebUSB + Rust WASM（设备操作全程本地直连，不经任何服务器）</span>
+      <span><a href="https://github.com/CodingXiaoheng/YoudaoPenToolbox" target="_blank" rel="noopener">GitHub 源码</a></span>
+    </footer>
+  </div>
+
+  <!-- 通用 Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button id="modal-close" class="btn btn-ghost btn-sm" aria-label="关闭">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
