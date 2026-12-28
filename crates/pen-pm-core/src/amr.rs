@@ -6,9 +6,17 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{Read, Seek};
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use zip::ZipArchive;
+
+#[cfg(unix)]
+fn set_unix_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+}
+
+#[cfg(not(unix))]
+fn set_unix_mode(_path: &Path, _mode: u32) {}
 
 const MAX_ICON_BYTES: u64 = 256 * 1024;
 const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
@@ -341,11 +349,11 @@ pub fn extract_amr_to_dir(amr_path: &Path, stage_dir: &Path) -> Result<Value, St
         std::io::copy(&mut entry, &mut out)
             .map_err(|e| format!("解压写入 {} 失败: {e}", target.display()))?;
         if norm.ends_with(".so") {
-            let _ = fs::set_permissions(&target, fs::Permissions::from_mode(0o755));
+            set_unix_mode(&target, 0o755);
         } else if let Some(mode) = entry.unix_mode() {
             let perm = mode & 0o777;
             if perm != 0 {
-                let _ = fs::set_permissions(&target, fs::Permissions::from_mode(perm));
+                set_unix_mode(&target, perm);
             }
         }
     }

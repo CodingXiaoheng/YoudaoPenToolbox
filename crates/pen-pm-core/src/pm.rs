@@ -142,7 +142,10 @@ fn backup_registry_once(reg_path: &Path) {
 }
 
 fn sync_fs() {
-    unsafe { libc::sync() };
+    #[cfg(unix)]
+    unsafe {
+        libc::sync();
+    }
 }
 
 fn eval_add_desktop(props: Option<&Value>, platform_id: &str, default_val: bool) -> bool {

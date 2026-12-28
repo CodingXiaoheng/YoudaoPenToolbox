@@ -155,10 +155,11 @@ impl PenLayout {
     pub fn to_runtime_path(&self, path: &Path) -> String {
         if self.host_root != Path::new("/") {
             if let Ok(rel) = path.strip_prefix(&self.host_root) {
-                return format!("/{}", rel.to_string_lossy().trim_start_matches('/'));
+                let norm = rel.to_string_lossy().replace('\\', "/");
+                return format!("/{}", norm.trim_start_matches('/'));
             }
         }
-        path.to_string_lossy().to_string()
+        path.to_string_lossy().replace('\\', "/")
     }
 }
 

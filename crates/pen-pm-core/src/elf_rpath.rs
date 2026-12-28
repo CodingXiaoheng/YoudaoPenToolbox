@@ -1,7 +1,15 @@
 use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+
+#[cfg(unix)]
+fn set_unix_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+}
+
+#[cfg(not(unix))]
+fn set_unix_mode(_path: &Path, _mode: u32) {}
 
 const PT_LOAD: u32 = 1;
 const PT_DYNAMIC: u32 = 2;
@@ -71,7 +79,7 @@ pub fn process_arch_libs(
         for ent in rd.flatten() {
             let p = ent.path();
             if p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("so") {
-                let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o755));
+                set_unix_mode(&p, 0o755);
             }
         }
     }
@@ -147,7 +155,7 @@ pub fn patch_libs_rpath(libs_host_dir: &Path, runtime_libs_dir: &str) -> Result<
                 let tmp = path.with_extension("so.rpath.tmp");
                 fs::write(&tmp, &new_bytes)
                     .map_err(|e| format!("写入修补后 SO {} 失败: {e}", tmp.display()))?;
-                let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
+                set_unix_mode(&tmp, 0o755);
                 fs::rename(&tmp, &path)
                     .map_err(|e| format!("替换修补后 SO {} 失败: {e}", path.display()))?;
                 patched += 1;
