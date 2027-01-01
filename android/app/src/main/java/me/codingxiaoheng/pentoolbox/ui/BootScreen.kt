@@ -104,6 +104,51 @@ fun BootScreen(vm: MainViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Prominent Legal Disclaimer, License & Open-Source Provenance Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "免责声明与开源溯源说明 (MIT License)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "独立第三方开源项目，与网易 / 网易有道及瑞芯微无任何隶属、合作或官方授权关系（产品名称与型号仅作硬件兼容性说明）。基于芯片标准 USB 内存引导，零固件漏洞利用、零改写 eMMC 引导、内置付费黑名单（退出码 52）且不含任何有道闭源二进制；仅供本人合法所有设备离线维护与救砖，操作风险自担。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            vm.openBundledLegalDoc(
+                                "THIRD_PARTY_NOTICES.md",
+                                "免责声明与二进制组件开源溯源",
+                            )
+                        },
+                    ) {
+                        Text("免责与开源溯源全文")
+                    }
+                    TextButton(
+                        onClick = {
+                            vm.openBundledLegalDoc(
+                                "LICENSE",
+                                "MIT License",
+                            )
+                        },
+                    ) {
+                        Text("MIT LICENSE")
+                    }
+                }
+            }
+        }
+
         // Dictionary Pen Rescue Guide Card
         if (!rescueReady) {
             Card(

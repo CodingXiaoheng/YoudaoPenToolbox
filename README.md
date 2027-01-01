@@ -7,11 +7,15 @@
 [![CI](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/ci.yml)
 [![Release](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/CodingXiaoheng/YoudaoPenToolbox)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 基于纯内存 USB 救援环境的**有道词典笔工具箱**（面向 **Android 手机 OTG**，附带 **Windows / Linux CLI** 与离线 `miniapp_cli`）。  
 **零 eMMC 引导改动**即可进入救援环境，安全安装/卸载 `.amr` 应用、管理桌面显隐、流式备份固件镜像与切换 A/B 槽位。
 
 </div>
+
+> [!IMPORTANT]
+> **独立第三方声明**：本项目为独立社区开源研究工具（[MIT License](LICENSE)），**与网易 / 网易有道及瑞芯微（Rockchip）无任何隶属、合作或官方授权关系**；提及的产品名称与型号仅作硬件兼容性说明（Nominative Fair Use）。本工具**不利用任何固件安全漏洞**，仅通过芯片标准硬件 USB 协议纯内存启动开源救援系统，**不包含任何有道闭源二进制文件（如 `libfalcon.so`）**。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ---
 
@@ -183,7 +187,8 @@ make package
 
 ---
 
-## 免责声明
+## 免责声明、开源许可与二进制组件溯源
 
-- 本工具仅用于个人设备维护、应用管理、数据备份与救砖调试，请勿用于侵权传播付费应用或未经授权修改他人设备。
-- 尽管救援环境全程在内存中运行且核心系统应用已加装卸载保护，涉及分区写操作（如高级模式文件管理、刷写/切换 A/B 槽位）仍存在风险，操作前请先使用「备份救砖」导出关键分区镜像。
+- **非官方独立声明**：本项目为独立的第三方开源硬件救援与包管理研究工具，与网易有道（NetEase / Youdao）及瑞芯微（Rockchip）无任何隶属、背书或官方授权关系。文中提及的产品名称、型号与商标均归各自权利人所有，仅作设备兼容性说明（Nominative Fair Use）。
+- **合规边界与免责声明**：本工具不利用任何固件漏洞、不绕过云端鉴权、不提供 `.amr` 提取导出、双端拦截内置付费应用黑名单（退出码 `52`）。仅供本人合法所有设备的维护、备份与救砖调试，严禁用于侵权传播付费应用、商业收费刷机或未经授权修改他人设备。尽管救援环境全程在内存中运行且核心系统应用已加装卸载保护，涉及分区写操作（如高级模式文件管理、刷写/切换 A/B 槽位）仍存在风险，操作前请先使用「备份救砖」导出关键分区镜像，因使用造成的任何风险由使用者自行承担。
+- **开源许可与二进制溯源**：本仓库第一方源码采用 **[MIT License](LICENSE)** 开源发布。预构建的纯内存救援载荷（`profiles/generic-rk356{6,2}/rescue.itb`、`usb471.bin`、`usb472.bin`）仅集成公开上游开源组件（Linux Kernel `6.1.172`、Mainline/Rockchip U-Boot、BusyBox、`adbd`、`e2fsprogs`、`glibc`、`zlib` 等）与公开 `rkbin` SoC 启动固件，**不含任何有道自研闭源二进制或私钥**。完整许可矩阵、上游来源及复现构建脚本见 **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**。

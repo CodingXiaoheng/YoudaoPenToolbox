@@ -1,0 +1,37 @@
+MIT License
+
+Copyright (c) 2026-2027 CodingXiaoheng
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Scope Note:
+All first-party source code in this repository (including `crates/`, `host/`,
+`firmware/device-tools/`, `firmware/dts/`, `firmware/initramfs_overlay/`,
+`firmware/scripts/`, `android/`, `web/`, and `scripts/`) is licensed under the
+MIT License above.
+
+Prebuilt RAM rescue boot payloads under `profiles/generic-rk3566/` and
+`profiles/generic-rk3562/` (`rescue.itb`, `usb471.bin`, `usb472.bin`) aggregate
+upstream open-source components (GPL-2.0, LGPL-2.1, Apache-2.0, BSD-3-Clause,
+Zlib) and public Rockchip `rkbin` SoC boot binaries. Their respective licenses,
+upstream repositories, and reproducible build scripts are documented in
+`THIRD_PARTY_NOTICES.md`. No proprietary NetEase / Youdao closed-source
+binaries are distributed in this repository or its release packages.

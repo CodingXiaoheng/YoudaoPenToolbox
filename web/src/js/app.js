@@ -102,7 +102,82 @@ function showModal({ title, bodyEl, buttons = [] }) {
   $('modal-backdrop').classList.remove('hidden');
 }
 
+const LEGAL_FALLBACK_SUMMARY = [
+  'YoudaoPenToolbox (MIT License) — 独立第三方开源工具，非网易有道官方。',
+  '与网易 / 网易有道及瑞芯微无任何隶属、合作或官方授权关系，产品名称与型号仅作兼容性说明。',
+  '零固件漏洞利用、零改写 eMMC 引导、双端拦截付费黑名单 (8001782559140681, 退出码 52)、无 .amr 导出、零有道闭源二进制。',
+  '完整说明请查阅仓库根目录 THIRD_PARTY_NOTICES.md 与 LICENSE。',
+].join('\n');
+
+const legalCache = { notices: null, license: null };
+
+async function openLegalModal() {
+  const wrap = document.createElement('div');
+  const tabs = document.createElement('div');
+  tabs.className = 'legal-tabs';
+  const btnNotices = document.createElement('button');
+  btnNotices.className = 'filter-chip active';
+  btnNotices.type = 'button';
+  btnNotices.textContent = '免责与二进制开源溯源';
+  const btnLicense = document.createElement('button');
+  btnLicense.className = 'filter-chip';
+  btnLicense.type = 'button';
+  btnLicense.textContent = 'MIT LICENSE';
+  tabs.appendChild(btnNotices);
+  tabs.appendChild(btnLicense);
+
+  const pre = document.createElement('pre');
+  pre.className = 'legal-doc-pre';
+  pre.textContent = '正在加载文档…';
+  wrap.appendChild(tabs);
+  wrap.appendChild(pre);
+
+  let activeKey = 'notices';
+  const renderActive = () => {
+    btnNotices.classList.toggle('active', activeKey === 'notices');
+    btnLicense.classList.toggle('active', activeKey === 'license');
+    const txt = activeKey === 'notices' ? legalCache.notices : legalCache.license;
+    pre.textContent = txt || LEGAL_FALLBACK_SUMMARY;
+  };
+  btnNotices.addEventListener('click', () => {
+    activeKey = 'notices';
+    renderActive();
+  });
+  btnLicense.addEventListener('click', () => {
+    activeKey = 'license';
+    renderActive();
+  });
+
+  const modalEl = document.querySelector('#modal-backdrop .modal');
+  if (modalEl) modalEl.classList.add('modal-wide');
+  showModal({
+    title: '免责声明、MIT 许可与二进制组件开源溯源',
+    bodyEl: wrap,
+    buttons: [
+      { label: '复制全文', cls: 'btn-secondary', onClick: () => copyText(pre.textContent, '已复制文档全文') },
+      { label: '关闭', cls: 'btn-primary', onClick: (c) => c() },
+    ],
+  });
+
+  if (legalCache.notices === null || legalCache.license === null) {
+    try {
+      const [nResp, lResp] = await Promise.all([
+        fetch('./THIRD_PARTY_NOTICES.md', { cache: 'no-store' }),
+        fetch('./LICENSE', { cache: 'no-store' }),
+      ]);
+      legalCache.notices = nResp.ok ? await nResp.text() : LEGAL_FALLBACK_SUMMARY;
+      legalCache.license = lResp.ok ? await lResp.text() : LEGAL_FALLBACK_SUMMARY;
+    } catch {
+      legalCache.notices = LEGAL_FALLBACK_SUMMARY;
+      legalCache.license = LEGAL_FALLBACK_SUMMARY;
+    }
+  }
+  renderActive();
+}
+
 function closeModal() {
+  const modalEl = document.querySelector('#modal-backdrop .modal');
+  if (modalEl) modalEl.classList.remove('modal-wide');
   $('modal-backdrop').classList.add('hidden');
 }
 
@@ -1224,6 +1299,10 @@ async function init() {
     }
     showModal({ title: '选择重启目标模式', bodyEl: wrap, buttons: [{ label: '取消', cls: 'btn-ghost', onClick: (c) => c() }] });
   });
+
+  // Legal & open-source provenance modal
+  if ($('btn-open-legal')) $('btn-open-legal').addEventListener('click', openLegalModal);
+  if ($('btn-open-legal-top')) $('btn-open-legal-top').addEventListener('click', openLegalModal);
 
   // App Manager events
   $('btn-show-blacklist').addEventListener('click', openBlacklistModal);

@@ -7,11 +7,15 @@
 [![CI](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/ci.yml)
 [![Release](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml/badge.svg)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/CodingXiaoheng/YoudaoPenToolbox)](https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A pure-RAM USB rescue toolbox for **Youdao Dictionary Pens**, built primarily for **Android phones via USB OTG** (with companion **Windows / Linux CLIs** and an offline `miniapp_cli`).  
 Boot into RAM rescue **without modifying eMMC boot partitions** to safely install/uninstall `.amr` MiniApps, toggle desktop icons, stream firmware backups, and switch A/B slots.
 
 </div>
+
+> [!IMPORTANT]
+> **Independent Third-Party Notice**: This project is an independent open-source tool ([MIT License](LICENSE)) and is **not affiliated with, endorsed by, or authorized by NetEase / Youdao or Rockchip**. Product names and models are referenced strictly for hardware compatibility identification (Nominative Fair Use). It **exploits no firmware vulnerabilities**, boots an open-source rescue kernel purely in volatile RAM via standard SoC USB boot protocols, and **contains zero proprietary Youdao closed-source binaries (e.g., `libfalcon.so`)**. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -183,7 +187,8 @@ Pushing a `v*` tag (e.g., `git tag v0.1.2 && git push origin v0.1.2`) or manuall
 
 ---
 
-## Disclaimer
+## Disclaimer, License & Binary Open-Source Provenance
 
-- Intended solely for personal device maintenance, app management, backup, and recovery. Do not use it to redistribute paid apps or tamper with devices you do not own.
-- Although rescue mode runs purely in RAM and system apps are uninstall-protected, direct partition edits and A/B slot switching carry inherent risk—always back up critical partitions first.
+- **Non-Affiliation & Trademarks**: `YoudaoPenToolbox` is an independent, community-developed open-source tool with no affiliation, sponsorship, or authorization from NetEase / Youdao or Rockchip. All product names, model identifiers, and trademarks belong to their respective owners and are used strictly for hardware compatibility identification (Nominative Fair Use).
+- **Compliance & Risk**: This tool exploits no firmware vulnerabilities, bypasses no cloud authentication, provides no `.amr` extraction/export, and enforces a built-in paid-app install blacklist (exit code `52`). Intended solely for personal maintenance, backup, and recovery of hardware you lawfully own; commercial paid unlocking/flashing and infringing redistribution are prohibited. Although rescue mode runs purely in RAM and system apps are uninstall-protected, direct partition edits and A/B slot switching carry inherent risk—always back up critical partitions first and use at your own risk.
+- **License & Binary Provenance**: First-party source code is licensed under the **[MIT License](LICENSE)**. Prebuilt RAM rescue payloads (`profiles/generic-rk356{6,2}/rescue.itb`, `usb471.bin`, `usb472.bin`) contain only upstream open-source components (Linux Kernel `6.1.172`, Mainline/Rockchip U-Boot, BusyBox, `adbd`, `e2fsprogs`, `glibc`, `zlib`, etc.) and public Rockchip `rkbin` SoC boot blobs — **zero proprietary Youdao closed-source binaries or private keys**. See **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)** for full license details, upstream links, and reproducible build scripts.

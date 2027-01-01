@@ -23,9 +23,28 @@
       </div>
       <div class="topbar-actions">
         <div id="conn-badge" class="status-badge badge-idle" title="USB 设备状态">○ 未连接</div>
+        <button id="btn-open-legal-top" class="btn btn-secondary btn-sm" type="button">免责与开源溯源</button>
         <a class="btn btn-ghost btn-sm" href="https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases" target="_blank" rel="noopener">客户端下载 ↗</a>
       </div>
     </header>
+
+    <section class="legal-banner" role="region" aria-label="免责声明与开源溯源说明">
+      <div class="legal-banner-head">
+        <div class="legal-banner-title">
+          <span>独立第三方开源项目 (MIT License) · 非网易有道官方工具</span>
+          <span class="chip chip-muted">零漏洞利用</span>
+          <span class="chip chip-muted">零有道闭源二进制</span>
+        </div>
+        <div class="legal-banner-actions">
+          <button id="btn-open-legal" class="btn btn-ghost btn-sm" type="button">查看开源溯源与免责全文</button>
+          <a class="btn btn-ghost btn-sm" href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>
+          <a class="btn btn-ghost btn-sm" href="./LICENSE" target="_blank" rel="noopener">MIT LICENSE</a>
+        </div>
+      </div>
+      <p class="legal-banner-text">
+        与网易 / 网易有道及瑞芯微无任何隶属、合作或官方授权关系（产品名称与型号仅作硬件兼容性说明）；基于芯片标准硬件 USB 内存引导，零漏洞利用、零改写 eMMC 引导、内置付费黑名单拦截（退出码 52）且不含任何有道闭源二进制；仅供本人合法所有设备离线维护与救砖，禁用于商业破解或侵权传播，操作风险自担。
+      </p>
+    </section>
 
     <div id="compat-banner" class="banner hidden" role="status"></div>
 
@@ -323,8 +342,12 @@
     </main>
 
     <footer class="footer">
-      <span>YoudaoPenToolbox · 纯前端 WebUSB + Rust WASM（设备操作全程本地直连，不经任何服务器）</span>
-      <span><a href="https://github.com/CodingXiaoheng/YoudaoPenToolbox" target="_blank" rel="noopener">GitHub 源码</a></span>
+      <span>YoudaoPenToolbox (MIT License) · 独立第三方开源工具，非网易有道官方 · 设备操作全程本地直连，不经任何服务器</span>
+      <span class="footer-links">
+        <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">开源溯源与免责声明</a>
+        <a href="./LICENSE" target="_blank" rel="noopener">MIT LICENSE</a>
+        <a href="https://github.com/CodingXiaoheng/YoudaoPenToolbox" target="_blank" rel="noopener">GitHub 源码</a>
+      </span>
     </footer>
   </div>
 

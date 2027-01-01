@@ -62,12 +62,29 @@ fun MainScreen(vm: MainViewModel) {
             Column {
                 TopAppBar(
                     title = {
-                        Text(
-                            "有道词典笔工具箱",
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Column {
+                            Text(
+                                "有道词典笔工具箱",
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "第三方开源救援工具 (MIT) · 非有道官方",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     },
                     actions = {
+                        TextButton(
+                            onClick = {
+                                vm.openBundledLegalDoc(
+                                    "THIRD_PARTY_NOTICES.md",
+                                    "免责声明与二进制组件开源溯源",
+                                )
+                            },
+                        ) {
+                            Text("声明/许可")
+                        }
                         val badge = when (device?.mode) {
                             UsbDeviceMode.RescueMtpAdb -> "● 救援就绪"
                             null -> "○ 未连接"

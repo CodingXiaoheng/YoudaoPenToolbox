@@ -26,7 +26,8 @@ fn prog_name(args: &[String]) -> &str {
 }
 
 fn print_usage(prog: &str) {
-    println!("YoudaoPenToolbox CLI");
+    println!("YoudaoPenToolbox v{} (MIT License · 独立第三方开源工具，非有道官方)", env!("CARGO_PKG_VERSION"));
+    println!("Notice: Not affiliated with NetEase/Youdao or Rockchip. Standard RAM USB boot only; zero proprietary Youdao binaries.");
     println!("Usage:");
     println!(
         "  {prog} [wizard] [--profiles-dir <dir>]   (run with no args or double-click to launch wizard + WebUI)"
@@ -47,6 +48,38 @@ fn print_usage(prog: &str) {
     println!("  {prog} amr-install <local.amr> [--force-arch]");
     println!("  {prog} amr-uninstall <appID> [--purge-data]");
     println!("  {prog} amr-set-desktop <appID> <on|off>");
+    println!("  {prog} about [--full]                    (disclaimer, MIT license & binary OSS provenance)");
+}
+
+fn cmd_about(args: &[String]) {
+    let full = args.iter().any(|a| a == "--full");
+    println!("============================================================");
+    println!("  YoudaoPenToolbox v{} · 免责声明与开源溯源说明", env!("CARGO_PKG_VERSION"));
+    println!("============================================================");
+    println!("开源协议: MIT License (Copyright (c) 2026-2027 CodingXiaoheng)");
+    println!("独立声明: 本项目为独立社区开源研究工具，与网易 / 网易有道及瑞芯微");
+    println!("          无任何隶属、合作或官方授权关系；提及的产品名称与型号仅作");
+    println!("          硬件兼容性说明 (Nominative Fair Use)。");
+    println!("合规边界: 不利用任何固件漏洞，不绕过云端鉴权，不改写 eMMC 引导分区；");
+    println!("          双端拦截付费应用黑名单 (8001782559140681, 退出码 52)，");
+    println!("          不提供 .amr 提取导出。仅供本人合法所有设备维护与救砖，");
+    println!("          严禁用于商业收费刷机或侵权传播，操作风险自担。");
+    println!("二进制溯源: 不含任何有道闭源二进制（如 libfalcon.so）或私钥。");
+    println!("          rescue.itb / usb471.bin / usb472.bin 仅集成公开上游开源组件");
+    println!("          (Linux 6.1.172 GPL-2.0, U-Boot GPL-2.0+, BusyBox GPL-2.0,");
+    println!("          adbd Apache-2.0, e2fsprogs, glibc LGPL-2.1, zlib 等) 与");
+    println!("          公开 Rockchip rkbin 启动固件，详见 THIRD_PARTY_NOTICES.md。");
+    if full {
+        println!();
+        println!("----- THIRD_PARTY_NOTICES.md -----");
+        print!("{}", webui::ASSET_NOTICES);
+        println!();
+        println!("----- LICENSE -----");
+        print!("{}", webui::ASSET_LICENSE);
+    } else {
+        println!();
+        println!("提示: 运行 `pen-toolbox about --full` 查看完整文档，或查阅同目录 LICENSE 与 THIRD_PARTY_NOTICES.md。");
+    }
 }
 
 fn run() -> Result<(), String> {
@@ -89,6 +122,10 @@ fn run() -> Result<(), String> {
         "amr-install" => cmd_amr_install(&args[2..], prog),
         "amr-uninstall" => cmd_amr_uninstall(&args[2..], prog),
         "amr-set-desktop" => cmd_amr_set_desktop(&args[2..], prog),
+        "about" | "license" | "notice" | "--version" | "-V" => {
+            cmd_about(&args[2..]);
+            Ok(())
+        }
         _ => {
             print_usage(prog);
             Ok(())

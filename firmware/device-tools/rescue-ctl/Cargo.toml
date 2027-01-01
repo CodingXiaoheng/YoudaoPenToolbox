@@ -1,7 +1,8 @@
 [package]
 name = "rescue-ctl"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
+license = "MIT"
 
 [dependencies]
 libc = "0.2"

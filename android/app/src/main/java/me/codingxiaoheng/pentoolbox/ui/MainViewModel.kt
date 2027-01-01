@@ -1055,4 +1055,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun openBundledLegalDoc(assetName: String, title: String) {
+        viewModelScope.launch {
+            val content = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().assets.open(assetName)
+                        .bufferedReader(Charsets.UTF_8)
+                        .use { it.readText() }
+                }.getOrElse {
+                    "未能读取内置文档 ($assetName)，请访问仓库查看完整声明：\nhttps://github.com/CodingXiaoheng/YoudaoPenToolbox"
+                }
+            }
+            _textModal.value = TextModalState(
+                title = title,
+                content = content,
+                editable = false,
+            )
+        }
+    }
 }

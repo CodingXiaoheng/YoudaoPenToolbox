@@ -31,6 +31,8 @@ const ASSET_HTML: &str = include_str!("../../../../web/webui/index.html");
 const ASSET_JS: &str = include_str!("../../../../web/webui/app.js");
 const ASSET_CSS: &str = include_str!("../../../../web/src/styles.css");
 const ASSET_FAVICON: &str = include_str!("../../../../web/src/favicon.svg");
+pub const ASSET_LICENSE: &str = include_str!("../../../../LICENSE");
+pub const ASSET_NOTICES: &str = include_str!("../../../../THIRD_PARTY_NOTICES.md");
 
 static USB_OP_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
@@ -241,6 +243,20 @@ fn handle_connection(mut stream: TcpStream, ctx: &Arc<ServerContext>) -> Result<
                 "image/svg+xml",
                 ASSET_FAVICON.as_bytes(),
             ),
+            ("GET", "/LICENSE") => write_response(
+                &mut stream,
+                200,
+                "OK",
+                "text/plain; charset=utf-8",
+                ASSET_LICENSE.as_bytes(),
+            ),
+            ("GET", "/THIRD_PARTY_NOTICES.md") => write_response(
+                &mut stream,
+                200,
+                "OK",
+                "text/plain; charset=utf-8",
+                ASSET_NOTICES.as_bytes(),
+            ),
             _ => write_err(&mut stream, 404, "Not found"),
         };
     }
@@ -363,5 +379,30 @@ mod tests {
         let val: Value = serde_json::from_str(json_body).unwrap();
         assert!(val["profiles"].as_array().unwrap().len() >= 2);
         assert!(!val["blacklist"].as_array().unwrap().is_empty());
+
+        // 5. Public legal & provenance documents served as text/plain
+        let mut s_lic = TcpStream::connect(("127.0.0.1", handle.port)).unwrap();
+        write!(
+            s_lic,
+            "GET /LICENSE HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            handle.port
+        )
+        .unwrap();
+        let mut resp_lic = String::new();
+        s_lic.read_to_string(&mut resp_lic).unwrap();
+        assert!(resp_lic.starts_with("HTTP/1.1 200 OK"));
+        assert!(resp_lic.contains("MIT License"));
+
+        let mut s_not = TcpStream::connect(("127.0.0.1", handle.port)).unwrap();
+        write!(
+            s_not,
+            "GET /THIRD_PARTY_NOTICES.md HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            handle.port
+        )
+        .unwrap();
+        let mut resp_not = String::new();
+        s_not.read_to_string(&mut resp_not).unwrap();
+        assert!(resp_not.starts_with("HTTP/1.1 200 OK"));
+        assert!(resp_not.contains("开源溯源"));
     }
 }

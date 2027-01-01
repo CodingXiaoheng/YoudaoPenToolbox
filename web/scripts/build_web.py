@@ -121,6 +121,13 @@ def main() -> int:
     # Copy static frontend files
     shutil.copytree(WEB_SRC, OUT_DIR, dirs_exist_ok=True)
 
+    # Bundle root license and third-party binary provenance notices
+    for doc_name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        doc_path = ROOT / doc_name
+        if not doc_path.is_file():
+            raise FileNotFoundError(f"Expected legal notice file not found: {doc_path}")
+        shutil.copy2(doc_path, OUT_DIR / doc_name)
+
     # Copy WASM artifact
     assets_dir = OUT_DIR / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)

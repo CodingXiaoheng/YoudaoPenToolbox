@@ -163,9 +163,55 @@ fn mode_label_zh(mode: DeviceMode) -> &'static str {
 
 fn print_banner() {
     println!("============================================================");
-    println!("  YoudaoPenToolbox · 有道词典笔内存救援与 AMR 管理向导");
+    println!(
+        "  YoudaoPenToolbox v{} · 有道词典笔内存救援与 AMR 管理向导",
+        env!("CARGO_PKG_VERSION")
+    );
     println!("  纯内存运行 · 零 eMMC 引导改动 · 支持 RK3566 / RK3562");
+    println!("------------------------------------------------------------");
+    println!("  [重要声明] 独立第三方开源项目 (MIT License) · 非网易有道官方");
+    println!("  • 与网易有道及瑞芯微无隶属/授权关系，型号名仅作兼容性说明。");
+    println!("  • 仅走芯片标准 USB 内存引导，零漏洞利用，零有道闭源二进制。");
+    println!("  • 仅供本人合法所有设备离线维护与救砖，禁商用破解，风险自担。");
+    println!("  • 随时在菜单中输入 [a] 查看免责声明、MIT 许可与开源溯源全文。");
     println!("============================================================");
+}
+
+fn flow_show_legal_and_provenance() -> Result<(), String> {
+    println!();
+    println!("================ 免责声明、MIT 许可与二进制组件溯源 ================");
+    println!("版本: YoudaoPenToolbox v{}", env!("CARGO_PKG_VERSION"));
+    println!("开源协议: MIT License (Copyright (c) 2026-2027 CodingXiaoheng)");
+    println!("独立声明: 与网易 / 网易有道及瑞芯微（Rockchip）无任何隶属、合作或授权");
+    println!("          关系；产品名称与型号仅作硬件兼容性说明 (Nominative Fair Use)。");
+    println!("合规边界: 零固件漏洞利用、零云端鉴权绕过、零改写 eMMC 引导分区；");
+    println!("          内置付费黑名单双端拦截 (8001782559140681, 退出码 52)，");
+    println!("          不提供 .amr 提取导出。仅供本人合法所有设备维护，风险自担。");
+    println!("开源溯源: 不含任何有道闭源二进制（如 libfalcon.so）或私钥。");
+    println!("          rescue.itb / usb471.bin / usb472.bin 仅集成开源上游组件");
+    println!("          (Linux 6.1.172 GPL-2.0, U-Boot GPL-2.0+, BusyBox GPL-2.0,");
+    println!("          adbd Apache-2.0, e2fsprogs, glibc LGPL-2.1, zlib) 与公开");
+    println!("          Rockchip rkbin 启动固件，详情见 THIRD_PARTY_NOTICES.md。");
+    println!("--------------------------------------------------------------------");
+    println!("  [n] 在终端显示完整 THIRD_PARTY_NOTICES.md（二进制开源溯源全文）");
+    println!("  [l] 在终端显示完整 LICENSE（MIT License 全文）");
+    println!("  [回车] 返回主菜单");
+    if let Some(ans) = prompt_line("请选择: ")? {
+        match ans.to_ascii_lowercase().as_str() {
+            "n" => {
+                println!();
+                println!("{}", webui::ASSET_NOTICES);
+                let _ = prompt_line("按回车键返回...");
+            }
+            "l" => {
+                println!();
+                println!("{}", webui::ASSET_LICENSE);
+                let _ = prompt_line("按回车键返回...");
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 fn print_device_summary(devs: &[UsbDeviceInfo]) {
@@ -459,6 +505,7 @@ fn phase_connect_and_boot(
         }
         println!("  [r]        重新扫描 USB 设备");
         println!("  [l]        离线预检本地 .amr 包 & 查看内置付费黑名单（无需连接设备）");
+        println!("  [a]        查看免责声明、MIT 开源许可与二进制组件开源溯源");
         println!("  [q]        退出向导");
 
         let Some(choice) = prompt_line("请选择操作 [1]: ")? else {
@@ -500,6 +547,7 @@ fn phase_connect_and_boot(
             }
             "r" => continue,
             "l" => flow_offline_inspect()?,
+            "a" => flow_show_legal_and_provenance()?,
             "q" | "exit" | "quit" => return Ok(None),
             _ => println!("[提示] 无效选项 '{choice}'，请重新输入。"),
         }
@@ -945,6 +993,7 @@ fn phase_manage_rescue(
             println!("  [w] 在浏览器中打开图形化 WebUI ({})", w.url);
         }
         println!("  [0] 安全重启回词典笔原系统并退出（推荐）");
+        println!("  [a] 查看免责声明、MIT 开源许可与二进制组件开源溯源");
         println!("  [q] 保持救援状态，仅退出本向导");
         println!("------------------------------------------------------------------");
 
@@ -991,6 +1040,7 @@ fn phase_manage_rescue(
                 wait_for_enter_if(pause_on_exit, "按回车键关闭窗口...");
                 return Ok(false);
             }
+            "a" => flow_show_legal_and_provenance(),
             "q" | "exit" | "quit" => {
                 println!();
                 println!(

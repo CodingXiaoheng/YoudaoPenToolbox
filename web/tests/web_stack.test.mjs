@@ -528,3 +528,23 @@ test('Embedded local WebUI assets: JS syntax check and session token placeholder
   );
   execFileSync(process.execPath, ['--check', jsPath], { stdio: 'pipe' });
 });
+
+test('Legal notices, MIT LICENSE, and prominent disclaimer banners are present in Web editions', () => {
+  const distLic = path.join(ROOT, 'dist/web/LICENSE');
+  const distNotices = path.join(ROOT, 'dist/web/THIRD_PARTY_NOTICES.md');
+  assert.ok(fs.existsSync(distLic), `Missing ${distLic}`);
+  assert.ok(fs.existsSync(distNotices), `Missing ${distNotices}`);
+  assert.ok(fs.readFileSync(distLic, 'utf8').includes('MIT License'), 'dist/web/LICENSE must contain MIT License');
+  assert.ok(
+    fs.readFileSync(distNotices, 'utf8').includes('开源溯源'),
+    'dist/web/THIRD_PARTY_NOTICES.md must contain provenance section'
+  );
+
+  for (const rel of ['web/src/index.html', 'web/webui/index.html']) {
+    const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(html.includes('id="btn-open-legal"'), `${rel} must include #btn-open-legal`);
+    assert.ok(html.includes('class="legal-banner"'), `${rel} must include .legal-banner`);
+    assert.ok(html.includes('MIT License'), `${rel} must mention MIT License`);
+    assert.ok(html.includes('非网易有道官方'), `${rel} must include non-affiliation disclaimer`);
+  }
+});

@@ -13,4 +13,6 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/profiles/
 android/app/src/main/assets/profiles_index.txt
+android/app/src/main/assets/LICENSE
+android/app/src/main/assets/THIRD_PARTY_NOTICES.md
 android/app/src/main/jniLibs/

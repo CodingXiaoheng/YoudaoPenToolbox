@@ -56,7 +56,7 @@ dist-linux: check-profiles host-linux
 	cp -f target/release/pen-toolbox dist/linux-x86_64/pen-toolbox
 	ln -sf pen-toolbox dist/linux-x86_64/rk-rescue
 	cp -a profiles dist/linux-x86_64/profiles
-	cp -f README.md README_EN.md dist/linux-x86_64/
+	cp -f README.md README_EN.md LICENSE THIRD_PARTY_NOTICES.md dist/linux-x86_64/
 
 dist-windows: check-profiles host-windows
 	rm -rf dist/windows-x86_64
@@ -64,7 +64,7 @@ dist-windows: check-profiles host-windows
 	cp -f target/x86_64-pc-windows-gnu/release/pen-toolbox.exe dist/windows-x86_64/pen-toolbox.exe
 	cp -f target/x86_64-pc-windows-gnu/release/pen-toolbox.exe dist/windows-x86_64/rk-rescue.exe
 	cp -a profiles dist/windows-x86_64/profiles
-	cp -f README.md README_EN.md dist/windows-x86_64/
+	cp -f README.md README_EN.md LICENSE THIRD_PARTY_NOTICES.md dist/windows-x86_64/
 
 dist-cli: dist-linux dist-windows
 

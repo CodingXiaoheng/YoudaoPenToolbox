@@ -24,8 +24,8 @@ android {
         applicationId = "me.codingxiaoheng.pentoolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 3
-        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.2"
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 4
+        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -126,8 +126,29 @@ val syncProfilesAssets = tasks.register("syncProfilesAssets") {
     }
 }
 
+val syncLegalAssets = tasks.register("syncLegalAssets") {
+    val rootDir = rootProject.layout.projectDirectory.dir("..")
+    val licenseSrc = rootDir.file("LICENSE")
+    val noticesSrc = rootDir.file("THIRD_PARTY_NOTICES.md")
+    val assetsDir = layout.projectDirectory.dir("src/main/assets")
+
+    inputs.files(licenseSrc, noticesSrc)
+    outputs.files(assetsDir.file("LICENSE"), assetsDir.file("THIRD_PARTY_NOTICES.md"))
+
+    doLast {
+        val dst = assetsDir.asFile
+        dst.mkdirs()
+        listOf(licenseSrc.asFile to "LICENSE", noticesSrc.asFile to "THIRD_PARTY_NOTICES.md").forEach { (src, name) ->
+            if (!src.isFile) {
+                throw GradleException("Legal notice file not found: ${src.absolutePath}")
+            }
+            src.copyTo(File(dst, name), overwrite = true)
+        }
+    }
+}
+
 tasks.named("preBuild") {
-    dependsOn(syncProfilesAssets)
+    dependsOn(syncProfilesAssets, syncLegalAssets)
 }
 
 dependencies {
