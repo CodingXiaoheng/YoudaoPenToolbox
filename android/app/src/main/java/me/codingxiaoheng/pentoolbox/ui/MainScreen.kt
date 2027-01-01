@@ -1,5 +1,6 @@
 package me.codingxiaoheng.pentoolbox.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -68,7 +71,7 @@ fun MainScreen(vm: MainViewModel) {
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                "第三方开源救援工具 (MIT) · 非有道官方",
+                                "第三方开源工具 · 非有道官方 · 存在变砖与保修风险",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -188,5 +191,56 @@ fun MainScreen(vm: MainViewModel) {
                 TextButton(onClick = { vm.dismissTextModal() }) { Text("关闭") }
             },
         )
+    }
+}
+
+@Composable
+fun SeriousRiskWarningCard(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    extraNote: String? = null,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(if (compact) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                "⚠️ 严肃风险警告：变砖、数据丢失与官方保修影响",
+                style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text(
+                "非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常或影响官方保修，请确认由设备所有权人知情自愿操作。",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            if (compact) {
+                Text(
+                    "第三方应用安装与分区操作存在系统损坏（变砖）、数据丢失及丧失官方保修风险，请先在「备份救砖」导出关键分区镜像。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            } else {
+                Text(
+                    "进行救援引导、安装第三方 .amr 应用、读写系统分区或切换 A/B 槽位均存在系统损坏（变砖）、数据丢失及丧失原厂官方保修的严肃风险！操作前请务必先在「备份救砖」导出关键分区镜像，一切后果由操作者自行承担。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+            if (!extraNote.isNullOrBlank()) {
+                Text(
+                    extraNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }

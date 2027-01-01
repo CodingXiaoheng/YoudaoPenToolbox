@@ -151,6 +151,8 @@ fun AppManagerScreen(vm: MainViewModel) {
             }
         }
 
+        SeriousRiskWarningCard(compact = true)
+
         if (transfer != null) {
             val t = transfer!!
             Card(
@@ -415,6 +417,7 @@ private fun AmrPreviewDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                SeriousRiskWarningCard(compact = true)
                 previews.forEach { p ->
                     val blocked = p.blacklisted || p.coreProtected || p.error != null
                     Card(

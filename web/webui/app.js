@@ -165,6 +165,7 @@
   const LEGAL_FALLBACK_SUMMARY = [
     'YoudaoPenToolbox (MIT License) — 独立第三方开源工具，非网易有道官方。',
     '与网易 / 网易有道及瑞芯微无任何隶属、合作或官方授权关系，产品名称与型号仅作兼容性说明。',
+    '⚠️ 严肃风险警告：非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。',
     '零固件漏洞利用、零改写 eMMC 引导、双端拦截付费黑名单 (8001782559140681, 退出码 52)、无 .amr 导出、零有道闭源二进制。',
     '完整说明请查阅同目录 THIRD_PARTY_NOTICES.md 与 LICENSE。',
   ].join('\n');
@@ -621,6 +622,10 @@
     const ready = isRescueReady();
     const listWrap = document.createElement('div');
     listWrap.className = 'preview-list';
+    const riskNotice = document.createElement('div');
+    riskNotice.className = 'risk-warning-inline';
+    riskNotice.innerHTML = '<strong>⚠️ 严肃风险警告：</strong>非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发系统异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。';
+    listWrap.appendChild(riskNotice);
 
     const confirmBtnState = { count: previews.filter((x) => x.selected && !x.blocked).length };
     const updateConfirm = () => {

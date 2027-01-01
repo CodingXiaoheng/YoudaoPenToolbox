@@ -28,6 +28,8 @@ fn prog_name(args: &[String]) -> &str {
 fn print_usage(prog: &str) {
     println!("YoudaoPenToolbox v{} (MIT License · 独立第三方开源工具，非有道官方)", env!("CARGO_PKG_VERSION"));
     println!("Notice: Not affiliated with NetEase/Youdao or Rockchip. Standard RAM USB boot only; zero proprietary Youdao binaries.");
+    println!("[严肃风险警告] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。");
+    println!("WARNING: Unofficial third-party software carries risks of bricking, data loss, altered experience, increased battery drain, and voiding official warranty. Owner's informed consent required.");
     println!("Usage:");
     println!(
         "  {prog} [wizard] [--profiles-dir <dir>]   (run with no args or double-click to launch wizard + WebUI)"
@@ -57,6 +59,10 @@ fn cmd_about(args: &[String]) {
     println!("  YoudaoPenToolbox v{} · 免责声明与开源溯源说明", env!("CARGO_PKG_VERSION"));
     println!("============================================================");
     println!("开源协议: MIT License (Copyright (c) 2026-2027 CodingXiaoheng)");
+    println!("风险警告: 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、");
+    println!("          增加耗电、引发异常或影响官方保修，请确认由设备所有权人知情自愿操作。");
+    println!("          引导、装包、改分区或切槽位均存在系统损坏（变砖）、数据丢失及丧失");
+    println!("          原厂官方保修的严肃风险，请务必提前备份关键分区镜像，后果自负。");
     println!("独立声明: 本项目为独立社区开源研究工具，与网易 / 网易有道及瑞芯微");
     println!("          无任何隶属、合作或官方授权关系；提及的产品名称与型号仅作");
     println!("          硬件兼容性说明 (Nominative Fair Use)。");

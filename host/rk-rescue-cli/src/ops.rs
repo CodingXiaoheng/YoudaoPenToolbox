@@ -450,6 +450,7 @@ pub(crate) fn cmd_amr_install(args: &[String], prog: &str) -> Result<(), String>
     };
     let force_arch = args.iter().any(|a| a == "--force-arch");
     let dev = find_rescue_dev(prog)?;
+    eprintln!("[! 严肃风险警告] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发系统异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。");
     let (_resp, raw_out) = install_amr_on_device(&dev, Path::new(local_path_str), force_arch)?;
     print!("{raw_out}");
     if !raw_out.ends_with('\n') {

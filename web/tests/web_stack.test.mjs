@@ -540,11 +540,108 @@ test('Legal notices, MIT LICENSE, and prominent disclaimer banners are present i
     'dist/web/THIRD_PARTY_NOTICES.md must contain provenance section'
   );
 
-  for (const rel of ['web/src/index.html', 'web/webui/index.html']) {
+  for (const rel of ['web/src/index.html', 'web/webui/index.html', 'dist/web/index.html']) {
     const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(html.includes('id="btn-open-legal"'), `${rel} must include #btn-open-legal`);
     assert.ok(html.includes('class="legal-banner"'), `${rel} must include .legal-banner`);
     assert.ok(html.includes('MIT License'), `${rel} must mention MIT License`);
     assert.ok(html.includes('非网易有道官方'), `${rel} must include non-affiliation disclaimer`);
+    assert.ok(html.includes('class="risk-warning-banner"'), `${rel} must include .risk-warning-banner`);
+    for (const phrase of [
+      '非官方第三方软件未经设备原厂商测试认证',
+      '改变设备原有体验',
+      '增加耗电',
+      '影响官方保修',
+      '设备所有权人知情自愿操作',
+      '变砖',
+    ]) {
+      assert.ok(html.includes(phrase), `${rel} missing risk warning phrase: ${phrase}`);
+    }
   }
+
+  for (const rel of ['web/src/js/app.js', 'web/webui/app.js']) {
+    const js = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(js.includes('risk-warning-inline'), `${rel} must include risk-warning-inline notice`);
+    assert.ok(
+      js.includes('非官方第三方软件未经设备原厂商测试认证'),
+      `${rel} must include core risk warning text`
+    );
+  }
+});
+
+test('SEO assets, JSON-LD, robots.txt, sitemap.xml, manifest, and gzip sidecars', () => {
+  const distDir = path.join(ROOT, 'dist/web');
+  const appJsPath = path.join(ROOT, 'web/src/js/app.js');
+  execFileSync(process.execPath, ['--check', appJsPath], { stdio: 'pipe' });
+
+  // robots.txt
+  const robotsPath = path.join(distDir, 'robots.txt');
+  assert.ok(fs.existsSync(robotsPath), 'Missing dist/web/robots.txt');
+  const robots = fs.readFileSync(robotsPath, 'utf8');
+  assert.ok(robots.includes('Sitemap: https://pentool.codingxiaoheng.me/sitemap.xml'), 'robots.txt missing Sitemap');
+  assert.ok(robots.includes('Disallow: /profiles/*.bin'), 'robots.txt should disallow .bin payloads');
+  assert.ok(robots.includes('Disallow: /profiles/*.itb'), 'robots.txt should disallow .itb payloads');
+  assert.ok(!/Disallow:\s*\/js\/?/i.test(robots), 'robots.txt must not block /js/');
+  assert.ok(!/Disallow:\s*\/assets\/?/i.test(robots), 'robots.txt must not block /assets/');
+
+  // sitemap.xml
+  const sitemapPath = path.join(distDir, 'sitemap.xml');
+  assert.ok(fs.existsSync(sitemapPath), 'Missing dist/web/sitemap.xml');
+  const sitemap = fs.readFileSync(sitemapPath, 'utf8');
+  assert.ok(sitemap.includes('<loc>https://pentool.codingxiaoheng.me/</loc>'), 'sitemap.xml missing canonical loc');
+
+  // site.webmanifest
+  const manifestPath = path.join(distDir, 'site.webmanifest');
+  assert.ok(fs.existsSync(manifestPath), 'Missing dist/web/site.webmanifest');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2, 'manifest must declare icons');
+
+  // Static icons and social card
+  for (const name of [
+    'favicon.ico',
+    'favicon-48x48.png',
+    'apple-touch-icon.png',
+    'icon-192.png',
+    'icon-512.png',
+    'og-image.png',
+  ]) {
+    const p = path.join(distDir, name);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 0, `Missing or empty dist/web/${name}`);
+  }
+
+  // Pre-compressed gzip sidecars
+  for (const rel of [
+    'index.html.gz',
+    'styles.css.gz',
+    'assets/pen_web_wasm.wasm.gz',
+    'profiles/index.json.gz',
+  ]) {
+    const p = path.join(distDir, rel);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 0, `Missing or empty dist/web/${rel}`);
+  }
+
+  // index.html SEO tags, visible docs, and JSON-LD validation
+  const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+  assert.ok(html.includes('<link rel="canonical" href="https://pentool.codingxiaoheng.me/">'), 'missing canonical link');
+  assert.ok(html.includes('property="og:title"'), 'missing og:title');
+  assert.ok(html.includes('property="og:image"'), 'missing og:image');
+  assert.ok(html.includes('name="twitter:card"'), 'missing twitter:card');
+  assert.match(html, /href="\.\/styles\.css\?v=[0-9a-f]{8}"/, 'styles.css should have 8-hex cache-busting query');
+  assert.ok(!html.includes('__APP_VERSION__'), 'index.html must not leave __APP_VERSION__ placeholder');
+
+  for (const kw of ['RK3566', 'RK3562', 'X7 Pro', 'P5', 'X3S', 'P6', 'X6 Pro']) {
+    assert.ok(html.includes(kw), `index.html missing supported device keyword: ${kw}`);
+  }
+
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(ldMatch, 'missing JSON-LD script block');
+  const ld = JSON.parse(ldMatch[1]);
+  assert.ok(Array.isArray(ld['@graph']), 'JSON-LD must contain @graph array');
+  const types = new Set(ld['@graph'].map((n) => n['@type']));
+  assert.ok(types.has('WebSite'), 'JSON-LD missing WebSite');
+  const webApp = ld['@graph'].find((n) => n['@type'] === 'WebApplication');
+  assert.ok(webApp, 'JSON-LD missing WebApplication');
+  assert.ok(webApp.softwareVersion && !webApp.softwareVersion.includes('__APP_VERSION__'), 'invalid softwareVersion');
+  const faq = ld['@graph'].find((n) => n['@type'] === 'FAQPage');
+  assert.ok(faq && Array.isArray(faq.mainEntity) && faq.mainEntity.length >= 5, 'JSON-LD FAQPage must have >= 5 items');
 });

@@ -40,11 +40,10 @@ fun AdvancedScreen(vm: MainViewModel) {
                 label = { Text("Root 终端") },
             )
         }
-        Text(
-            "高级模式直接读写词典笔分区，请勿随意删除 system 或 userdata 关键文件。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
+        SeriousRiskWarningCard(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            compact = true,
+            extraNote = "高级模式直接读写词典笔分区，误删改 system 或 userdata 关键文件极易导致严重变砖与数据永久丢失！",
         )
         Box(modifier = Modifier.weight(1f)) {
             if (subTab == 0) {

@@ -3,16 +3,129 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>有道词典笔工具箱 · WebUSB + WASM 在线版</title>
-  <meta name="description" content="免安装纯静态 WebUSB + Rust WASM 有道词典笔内存救援工具箱，支持 PC / Mac / Linux / Android 浏览器一键引导、应用管理、流式固件备份与 Root 终端。">
+  <title>有道词典笔工具箱 (YoudaoPenToolbox) - 在线安装 AMR 应用、固件备份与内存救援</title>
+  <meta name="description" content="免费开源的有道词典笔在线工具箱（WebUSB + WASM），免安装客户端通过 Chrome / Edge 浏览器一键进入内存救援模式，支持 P5、X3S、P6、X6 Pro、X7、X7 Pro 安装卸载 .amr 应用、桌面图标管理、流式固件备份救砖与 Root 终端，零 eMMC 改动。">
+  <meta name="keywords" content="有道词典笔工具箱,YoudaoPenToolbox,有道词典笔安装amr,有道词典笔救砖,有道词典笔固件备份,WebUSB,RK3566,RK3562">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#1d4ed8">
+  <link rel="canonical" href="https://pentool.codingxiaoheng.me/">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./favicon-48x48.png" sizes="48x48" type="image/png">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="./site.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="有道词典笔工具箱">
+  <meta property="og:url" content="https://pentool.codingxiaoheng.me/">
+  <meta property="og:title" content="有道词典笔工具箱 (YoudaoPenToolbox) - 在线安装 AMR 应用、固件备份与内存救援">
+  <meta property="og:description" content="免费开源的纯静态 WebUSB + WASM 有道词典笔内存救援工具箱，支持 P5、X3S、P6、X6 Pro、X7、X7 Pro 免安装一键引导、离线 .amr 应用管理、流式固件备份与 Root 终端，零 eMMC 改动。">
+  <meta property="og:image" content="https://pentool.codingxiaoheng.me/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="有道词典笔工具箱 WebUSB + WASM 在线版 - 支持 RK3566 / RK3562 全系机型">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="有道词典笔工具箱 (YoudaoPenToolbox) - 在线安装 AMR 应用、固件备份与内存救援">
+  <meta name="twitter:description" content="免费开源的纯静态 WebUSB + WASM 有道词典笔内存救援工具箱，支持 P5 / X3S / P6 / X6 Pro / X7 / X7 Pro，零 eMMC 改动。">
+  <meta name="twitter:image" content="https://pentool.codingxiaoheng.me/og-image.png">
   <link rel="stylesheet" href="./styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://pentool.codingxiaoheng.me/#website",
+        "name": "有道词典笔工具箱",
+        "alternateName": "YoudaoPenToolbox",
+        "url": "https://pentool.codingxiaoheng.me/",
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://pentool.codingxiaoheng.me/#app",
+        "name": "有道词典笔工具箱",
+        "alternateName": "YoudaoPenToolbox",
+        "url": "https://pentool.codingxiaoheng.me/",
+        "description": "免安装纯静态 WebUSB + Rust WASM 有道词典笔内存救援工具箱，支持 PC / Mac / Linux / Android 浏览器一键引导、离线 .amr 应用管理、流式固件备份与 Root 终端。",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Windows, macOS, Linux, Android, ChromeOS",
+        "browserRequirements": "Chrome or Edge with WebUSB support",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        },
+        "license": "https://opensource.org/licenses/MIT",
+        "softwareVersion": "__APP_VERSION__",
+        "codeRepository": "https://github.com/CodingXiaoheng/YoudaoPenToolbox",
+        "image": "https://pentool.codingxiaoheng.me/og-image.png",
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://pentool.codingxiaoheng.me/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "有道词典笔工具箱支持哪些型号？X3 / X5 / R3 能用吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "当前支持基于瑞芯微 RK3566（有道词典笔 P5、X3S）与 RK3562（有道词典笔 X6 Pro 64位版、X7、X7 Pro / 长续航版、P6）的机型。老款非 RK3566 / RK3562 平台（如 RK3326 的 X3、CV1826 的 X5 与 X6 Pro 一代、R3 等）暂不在当前内存救援内核支持范围内。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "进入内存救援模式或安装 .amr 应用会不会改写 eMMC 引导、导致变砖？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会改写 eMMC 引导分区。内存救援内核与 initramfs 全程仅在易失性 RAM 中运行并带硬件看门狗保护，重启后即恢复原厂系统；安装或卸载应用时也会严格保护原厂核心系统包（退出码 51）。但在高级模式修改分区文件或切换 A/B 槽位前，仍建议先在「备份救砖」页面导出关键分区镜像。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Windows 电脑网页版无法连接（rockusb.sys 驱动冲突）怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "救援态（2207:0019）内置 MSFT100 免驱描述符，但若电脑在 Loader / Maskrom 阶段曾安装瑞芯微官方私有驱动 rockusb.sys，浏览器 WebUSB 将无法直接调用该接口。您可以直接下载免驱桌面版 pen-toolbox.exe（双击启动内置本地 WebUI，原生兼容 rockusb.sys 且无需安装 Zadig），或使用 Zadig 将设备接口切换为 WinUSB。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "iPhone / iPad 或微信内置浏览器为什么无法直连词典笔？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "受苹果 iOS / iPadOS 与 WebKit 平台限制，iPhone 和 iPad 上所有浏览器均不支持 WebUSB；微信、QQ 等 App 内置浏览器以及 Safari / Firefox 也未开放 WebUSB 接口。请改用桌面或 Android 手机版 Chrome / Edge 打开本页直连设备；当前页面仍可在「应用管理」中离线预检本地 .amr 包与付费黑名单。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Android 手机 OTG 连接识别不到词典笔怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "请确认词典笔已彻底关机，按住【功能键】不放再通过支持数据传输的 OTG 数据线连接手机；部分手机（如 OPPO / 一加 / ColorOS）需先在系统设置中开启「OTG 连接」开关。也可下载独立 Android APK 版本以获得更稳定的原生 USB Host 体验。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "设备数据会上传到服务器吗？项目是否免费开源合规？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "所有 USB 通信、.amr 包解析、SHA-256 校验与固件备份均在您的浏览器本地执行，不会上传任何设备数据或文件到服务器。本项目为独立第三方 MIT License 开源工具，与网易 / 网易有道及瑞芯微无隶属或官方授权关系，零漏洞利用、零闭源二进制，并双端内置付费应用黑名单拦截（退出码 52）。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="./favicon.svg" alt="YoudaoPenToolbox">
+        <img class="brand-icon" src="./favicon.svg" alt="有道词典笔工具箱图标" width="42" height="42">
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>有道词典笔工具箱</h1>
@@ -46,18 +159,30 @@
       </p>
     </section>
 
+    <section class="risk-warning-banner" role="alert" aria-label="变砖与保修风险严肃警告">
+      <div class="risk-warning-title">
+        <span>⚠️ 严肃风险警告：变砖、数据丢失与官方保修影响</span>
+      </div>
+      <p class="risk-warning-text">
+        <strong>非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常或影响官方保修，请确认由设备所有权人知情自愿操作。</strong>进行内存救援引导、安装第三方 <code>.amr</code> 应用、挂载读写系统分区或切换 A/B 槽位均存在系统损坏（变砖）、数据丢失及丧失原厂官方保修的严肃风险！操作前请务必先在「备份救砖」导出关键分区镜像，一切风险与后果均由操作者自行承担。
+      </p>
+    </section>
+
     <div id="compat-banner" class="banner hidden" role="status"></div>
+    <noscript>
+      <div class="noscript-banner">当前浏览器未启用 JavaScript，在线 USB 连接与交互功能需要 JavaScript 和支持 WebUSB 的 Chrome / Edge 浏览器；页面下方的支持机型、功能说明与常见问题仍可正常阅读。</div>
+    </noscript>
 
     <nav class="tabbar" role="tablist" aria-label="主功能导航">
-      <button class="tab-btn active" data-tab="boot" role="tab" aria-selected="true">连接救援</button>
-      <button class="tab-btn" data-tab="apps" role="tab" aria-selected="false">应用管理</button>
-      <button class="tab-btn" data-tab="backup" role="tab" aria-selected="false">备份救砖</button>
-      <button class="tab-btn" data-tab="advanced" role="tab" aria-selected="false">高级工具</button>
+      <button id="tab-btn-boot" class="tab-btn active" data-tab="boot" role="tab" aria-selected="true" aria-controls="tab-boot">连接救援</button>
+      <button id="tab-btn-apps" class="tab-btn" data-tab="apps" role="tab" aria-selected="false" aria-controls="tab-apps">应用管理</button>
+      <button id="tab-btn-backup" class="tab-btn" data-tab="backup" role="tab" aria-selected="false" aria-controls="tab-backup">备份救砖</button>
+      <button id="tab-btn-advanced" class="tab-btn" data-tab="advanced" role="tab" aria-selected="false" aria-controls="tab-advanced">高级工具</button>
     </nav>
 
     <main class="main-content">
       <!-- TAB 1: 连接救援 -->
-      <section id="tab-boot" class="tab-panel active">
+      <section id="tab-boot" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-boot">
         <div id="rescue-guide-card" class="card card-accent">
           <div class="card-head">
             <h2>进入内存救援模式指引</h2>
@@ -189,7 +314,7 @@
       </section>
 
       <!-- TAB 2: 应用管理 -->
-      <section id="tab-apps" class="tab-panel">
+      <section id="tab-apps" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-apps">
         <div class="card">
           <div class="card-head wrap">
             <div>
@@ -237,7 +362,7 @@
       </section>
 
       <!-- TAB 3: 备份救砖 -->
-      <section id="tab-backup" class="tab-panel">
+      <section id="tab-backup" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-backup">
         <div class="card">
           <div class="card-head wrap">
             <div>
@@ -286,7 +411,7 @@
       </section>
 
       <!-- TAB 4: 高级工具 -->
-      <section id="tab-advanced" class="tab-panel">
+      <section id="tab-advanced" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-advanced">
         <div class="card">
           <div class="card-head wrap">
             <div class="chip-actions">
@@ -340,6 +465,141 @@
         </div>
       </section>
     </main>
+
+    <section id="docs-overview" class="seo-docs" aria-label="工具箱功能说明、支持机型与常见问题">
+      <div class="card seo-block">
+        <div class="card-head">
+          <h2>核心功能概览</h2>
+          <span class="chip chip-muted">纯静态本地执行 · 不上传设备数据</span>
+        </div>
+        <p class="seo-lead">
+          YoudaoPenToolbox（有道词典笔工具箱）是一款基于 WebUSB 与 Rust WASM 的独立第三方开源维护工具，免安装驱动与客户端即可在桌面或 Android 版 Chrome / Edge 浏览器中完成设备救援、应用管理与固件备份。
+        </p>
+        <div class="feature-grid">
+          <article class="feature-item">
+            <h3>纯内存 USB 引导救援</h3>
+            <p>基于芯片标准硬件 USB 协议走完 <code>Loader → Maskrom → Fastboot → 内存救援系统 (2207:0019)</code>，内核与 initramfs 全程仅在 RAM 运行，带硬件看门狗保护，零 eMMC 引导改动。</p>
+          </article>
+          <article class="feature-item">
+            <h3>离线 .amr 应用管理与预检</h3>
+            <p>支持查看已安装应用（含真实图标、版本号与 A/B 槽位）、一键切换桌面显示或卸载；支持拖拽/多选本地 <code>.amr</code> 包进行 WASM 预检，自动兼容原厂 PMS 布局并内置付费黑名单拦截（退出码 <code>52</code>）。</p>
+          </article>
+          <article class="feature-item">
+            <h3>流式固件备份救砖与 A/B 槽位</h3>
+            <p>在桌面 Chrome / Edge 中通过 File System Access API 流式直写磁盘，支持 <code>&gt;4 GiB</code> 整盘与单分区镜像导出，同步计算 WASM SHA-256 校验值；支持查询与切换 A/B 启动槽位及导出诊断日志。</p>
+          </article>
+          <article class="feature-item">
+            <h3>分区文件管理与免授权 Root 终端</h3>
+            <p>进入救援态后可直观浏览、上传、新建目录或在线编辑分区文本文件，并提供内置快捷命令（如 <code>miniapp_cli list</code>、<code>rescue-ctl slot-info</code>）的免授权 Root Shell；宿主机占用 MTP 时自动回退 ADB 通道。</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="card seo-block">
+        <div class="card-head">
+          <h2>支持机型与存储布局对照表</h2>
+          <span class="chip chip-ok">RK3566 / RK3562</span>
+        </div>
+        <div class="table-wrap">
+          <table class="compat-table">
+            <thead>
+              <tr>
+                <th>SoC 平台</th>
+                <th>Maskrom PID</th>
+                <th>覆盖机型（硬件兼容性说明）</th>
+                <th>原厂 <code>packages.json</code> 布局</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>RK3566</strong></td>
+                <td class="mono">2207:350a</td>
+                <td>有道词典笔 P5 (<code>almond_platform</code>)、有道词典笔 X3S (<code>x3s_platform</code>)</td>
+                <td>单层：<code>/userdisk/miniapp/data/mini_app/pkg/packages.json</code></td>
+              </tr>
+              <tr>
+                <td><strong>RK3562</strong></td>
+                <td class="mono">2207:350d</td>
+                <td>有道词典笔 X6 Pro 64位版 (<code>melon_pro</code>)</td>
+                <td>单层：<code>/userdisk/miniapp/data/mini_app/pkg/packages.json</code></td>
+              </tr>
+              <tr>
+                <td><strong>RK3562</strong></td>
+                <td class="mono">2207:350d</td>
+                <td>有道词典笔 X7 Pro / 长续航版 (<code>popcorn</code> / <code>y02_1</code>)、有道词典笔 X7 (<code>orange</code>)、有道词典笔 P6 (<code>olive</code>)</td>
+                <td>双层：<code>/userdata/miniapp/data/mini_app/pkg/packages.json</code> + <code>/userdisk/secondary/miniapp/data/mini_app/pkg/</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted small seo-note">
+          <strong>暂不支持说明：</strong>老款非 RK3566 / RK3562 平台机型（例如 RK3326 的 X3、CV1826 的 X5 / X6 Pro 一代、R3 等）暂不在当前内存救援内核支持范围内。产品名称与型号仅作硬件兼容性识别之用（Nominative Fair Use）。
+        </p>
+      </div>
+
+      <div class="card seo-block">
+        <div class="card-head">
+          <h2>多端版本对比与获取</h2>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases" target="_blank" rel="noopener">前往 GitHub Releases ↗</a>
+        </div>
+        <div class="edition-grid">
+          <article class="edition-item">
+            <div class="edition-head">
+              <h3>在线 Web 版（当前页面）</h3>
+              <span class="chip chip-ok">免安装</span>
+            </div>
+            <p>适合 Windows / macOS / Linux / ChromeOS 与 Android 版 Chrome / Edge 浏览器。无需下载安装，支持完整一键引导、应用管理、流式备份与 Root 终端；所有操作在本地执行。</p>
+          </article>
+          <article class="edition-item">
+            <div class="edition-head">
+              <h3>Android 手机 OTG APK</h3>
+              <span class="chip chip-muted">免 Root</span>
+            </div>
+            <p>原生 Jetpack Compose + Rust JNI 应用，通过手机 OTG 数据线直接救援与管理词典笔。相比浏览器无需逐阶段点击 WebUSB 授权弹窗，支持前台保活的大文件流式备份。</p>
+          </article>
+          <article class="edition-item">
+            <div class="edition-head">
+              <h3>Windows / Linux 桌面版</h3>
+              <span class="chip chip-muted">免 Zadig</span>
+            </div>
+            <p>Windows 解压后双击 <code>pen-toolbox.exe</code> 即可同时启动交互式向导与内嵌本地 WebUI（原生兼容瑞芯微 <code>rockusb.sys</code> 与 <code>WinUSB</code>），无需更换驱动，也不限浏览器类型。</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="card seo-block">
+        <div class="card-head">
+          <h2>常见问题解答（FAQ）</h2>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/CodingXiaoheng/YoudaoPenToolbox" target="_blank" rel="noopener">查看开源文档 ↗</a>
+        </div>
+        <div class="faq-grid">
+          <article class="faq-item">
+            <h3>有道词典笔工具箱支持哪些型号？X3 / X5 / R3 能用吗？</h3>
+            <p>当前支持基于瑞芯微 RK3566（有道词典笔 P5、X3S）与 RK3562（有道词典笔 X6 Pro 64位版、X7、X7 Pro / 长续航版、P6）的机型。老款非 RK3566 / RK3562 平台（如 RK3326 的 X3、CV1826 的 X5 与 X6 Pro 一代、R3 等）暂不在当前内存救援内核支持范围内。</p>
+          </article>
+          <article class="faq-item">
+            <h3>进入内存救援模式或安装 .amr 应用会不会改写 eMMC 引导、导致变砖？</h3>
+            <p>不会改写 eMMC 引导分区。内存救援内核与 initramfs 全程仅在易失性 RAM 中运行并带硬件看门狗保护，重启后即恢复原厂系统；安装或卸载应用时也会严格保护原厂核心系统包（退出码 51）。但在高级模式修改分区文件或切换 A/B 槽位前，仍建议先在「备份救砖」页面导出关键分区镜像。</p>
+          </article>
+          <article class="faq-item">
+            <h3>Windows 电脑网页版无法连接（rockusb.sys 驱动冲突）怎么办？</h3>
+            <p>救援态（2207:0019）内置 MSFT100 免驱描述符，但若电脑在 Loader / Maskrom 阶段曾安装瑞芯微官方私有驱动 rockusb.sys，浏览器 WebUSB 将无法直接调用该接口。您可以直接下载免驱桌面版 pen-toolbox.exe（双击启动内置本地 WebUI，原生兼容 rockusb.sys 且无需安装 Zadig），或使用 Zadig 将设备接口切换为 WinUSB。</p>
+          </article>
+          <article class="faq-item">
+            <h3>iPhone / iPad 或微信内置浏览器为什么无法直连词典笔？</h3>
+            <p>受苹果 iOS / iPadOS 与 WebKit 平台限制，iPhone 和 iPad 上所有浏览器均不支持 WebUSB；微信、QQ 等 App 内置浏览器以及 Safari / Firefox 也未开放 WebUSB 接口。请改用桌面或 Android 手机版 Chrome / Edge 打开本页直连设备；当前页面仍可在「应用管理」中离线预检本地 .amr 包与付费黑名单。</p>
+          </article>
+          <article class="faq-item">
+            <h3>Android 手机 OTG 连接识别不到词典笔怎么办？</h3>
+            <p>请确认词典笔已彻底关机，按住【功能键】不放再通过支持数据传输的 OTG 数据线连接手机；部分手机（如 OPPO / 一加 / ColorOS）需先在系统设置中开启「OTG 连接」开关。也可下载独立 Android APK 版本以获得更稳定的原生 USB Host 体验。</p>
+          </article>
+          <article class="faq-item">
+            <h3>设备数据会上传到服务器吗？项目是否免费开源合规？</h3>
+            <p>所有 USB 通信、.amr 包解析、SHA-256 校验与固件备份均在您的浏览器本地执行，不会上传任何设备数据或文件到服务器。本项目为独立第三方 MIT License 开源工具，与网易 / 网易有道及瑞芯微无隶属或官方授权关系，零漏洞利用、零闭源二进制，并双端内置付费应用黑名单拦截（退出码 52）。</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
     <footer class="footer">
       <span>YoudaoPenToolbox (MIT License) · 独立第三方开源工具，非网易有道官方 · 设备操作全程本地直连，不经任何服务器</span>

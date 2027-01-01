@@ -104,6 +104,8 @@ fun BootScreen(vm: MainViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        SeriousRiskWarningCard(compact = false)
+
         // Prominent Legal Disclaimer, License & Open-Source Provenance Card
         Card(
             modifier = Modifier.fillMaxWidth(),

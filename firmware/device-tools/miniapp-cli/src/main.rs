@@ -9,6 +9,7 @@ fn print_usage() {
     eprintln!(
         "Usage: miniapp_cli <command> [args]\n\
          Offline Youdao Dictionary Pen MiniApp manager (Rescue Mode / direct filesystem).\n\
+         [严肃警告 / WARNING] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。\n\
          Commands:\n\
            list [--include-icons] [--include-hidden] [--root <dir>] [--json]\n\
            info <path.amr> [--json]\n\
@@ -174,6 +175,9 @@ fn main() {
                 fail("missing .amr path".to_string(), 1);
             };
             let force_arch = has_flag(rest, "--force-arch");
+            if !as_json {
+                eprintln!("[严肃警告] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常（变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。");
+            }
             let layout = match PenLayout::detect(explicit_root.as_deref()) {
                 Ok(l) => l,
                 Err(e) => fail(e, 1),

@@ -105,6 +105,7 @@ function showModal({ title, bodyEl, buttons = [] }) {
 const LEGAL_FALLBACK_SUMMARY = [
   'YoudaoPenToolbox (MIT License) — 独立第三方开源工具，非网易有道官方。',
   '与网易 / 网易有道及瑞芯微无任何隶属、合作或官方授权关系，产品名称与型号仅作兼容性说明。',
+  '⚠️ 严肃风险警告：非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。',
   '零固件漏洞利用、零改写 eMMC 引导、双端拦截付费黑名单 (8001782559140681, 退出码 52)、无 .amr 导出、零有道闭源二进制。',
   '完整说明请查阅仓库根目录 THIRD_PARTY_NOTICES.md 与 LICENSE。',
 ].join('\n');
@@ -199,31 +200,65 @@ function isRescueReady() {
   return Boolean(state.service && state.service.activeUsb && state.service.activeUsb.mode === 'RescueMtpAdb' && state.service.adb && state.service.adb.connected);
 }
 
+const VALID_TABS = new Set(['boot', 'apps', 'backup', 'advanced']);
+let wasmInitPromise = null;
+
+function ensureWasmReady() {
+  if (state.wasm && state.service && state.service.wasm && state.service.profiles.length > 0) {
+    return Promise.resolve(state.wasm);
+  }
+  if (!wasmInitPromise) {
+    wasmInitPromise = (async () => {
+      try {
+        const wasm = await PenWasm.load('./assets/pen_web_wasm.wasm');
+        state.wasm = wasm;
+        if (!state.service) {
+          state.service = new RescueService(wasm);
+        } else {
+          state.service.wasm = wasm;
+        }
+        await state.service.loadProfiles();
+        renderProfiles();
+        appendBootLog('WASM 核心与机型 Profile 已加载就绪。');
+        return wasm;
+      } catch (err) {
+        wasmInitPromise = null;
+        appendBootLog(`[错误] 初始化失败: ${err.message}`);
+        throw err;
+      }
+    })();
+  }
+  return wasmInitPromise;
+}
+
+function getInlineCompatHtml() {
+  const { hasWebUsb, isIos, isInAppWebView } = state.env;
+  if (isIos) {
+    return '检测到 <strong>iOS / iPadOS</strong>：苹果系统限制所有浏览器均不支持 WebUSB，无法用数据线直连词典笔。请改用 <strong>Mac / Windows / Linux / Android 手机的 Chrome 或 Edge</strong> 打开本页，或使用 <a href="https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases" target="_blank" rel="noopener">Android APK / 桌面 CLI</a>。本页「应用管理」仍可离线预检本地 <code>.amr</code> 包与黑名单。';
+  }
+  if (isInAppWebView || !hasWebUsb) {
+    return '当前浏览器（如内置浏览器 / Safari / Firefox）<strong>不支持 WebUSB</strong>，无法直接连接词典笔 USB。请复制链接到桌面或 Android 版 <strong>Chrome / Edge</strong> 打开；当前仍可离线预检 <code>.amr</code> 包。';
+  }
+  return '';
+}
+
 function renderCompatibilityBanner() {
   const banner = $('compat-banner');
-  const { hasWebUsb, isIos, isInAppWebView, isSecure, hasSaveFilePicker } = state.env;
+  const { hasWebUsb, isSecure, hasSaveFilePicker } = state.env;
 
   if (!isSecure) {
     banner.className = 'banner banner-danger';
     banner.textContent = 'WebUSB 必须在 HTTPS 或 localhost 环境下运行，请使用 https://pentool.codingxiaoheng.me 访问。';
     return;
   }
-  if (isIos) {
-    banner.className = 'banner';
-    banner.innerHTML = '检测到 <strong>iOS / iPadOS</strong>：苹果系统限制所有浏览器均不支持 WebUSB，无法用数据线直连词典笔。请改用 <strong>Mac / Windows / Linux / Android 手机的 Chrome 或 Edge</strong> 打开本页，或使用 <a href="https://github.com/CodingXiaoheng/YoudaoPenToolbox/releases" target="_blank" rel="noopener">Android APK / 桌面 CLI</a>。本页「应用管理」仍可离线预检本地 <code>.amr</code> 包与黑名单。';
-    return;
-  }
-  if (isInAppWebView || !hasWebUsb) {
-    banner.className = 'banner';
-    banner.innerHTML = '当前浏览器（如内置浏览器 / Safari / Firefox）<strong>不支持 WebUSB</strong>，无法直接连接词典笔 USB。请复制链接到桌面或 Android 版 <strong>Chrome / Edge</strong> 打开；当前仍可离线预检 <code>.amr</code> 包。';
-    return;
-  }
-  if (!hasSaveFilePicker) {
-    banner.className = 'banner';
-    banner.textContent = '提示：当前浏览器支持 WebUSB，但不支持大文件流式落盘（showSaveFilePicker），大于 512 MiB 的整盘备份建议使用桌面版 Chrome / Edge 或 Android APK。';
-    return;
-  }
   banner.classList.add('hidden');
+
+  if (hasWebUsb && !hasSaveFilePicker) {
+    const meta = $('backup-transport-meta');
+    if (meta) {
+      meta.textContent = '当前浏览器支持 WebUSB，但不支持大文件流式落盘（showSaveFilePicker）；大于 512 MiB 的整盘备份建议使用桌面版 Chrome / Edge 或 Android APK。';
+    }
+  }
 }
 
 function renderProfiles() {
@@ -268,7 +303,12 @@ function renderDeviceState() {
 
   const usbBody = $('usb-status-body');
   if (!dev) {
-    usbBody.innerHTML = '<div class="empty-inline">未检测到已授权设备。连接词典笔后点击「选择 USB 设备」或直接点击「一键启动内存救援环境」。</div>';
+    const inlineCompat = getInlineCompatHtml();
+    if (inlineCompat) {
+      usbBody.innerHTML = `<div class="compat-inline-note">${inlineCompat}</div>`;
+    } else {
+      usbBody.innerHTML = '<div class="empty-inline">未检测到已授权设备。连接词典笔后点击「选择 USB 设备」或直接点击「一键启动内存救援环境」。</div>';
+    }
   } else {
     usbBody.innerHTML = `
       <dl class="usb-kv">
@@ -356,6 +396,7 @@ async function runBootPipeline({ fresh, interactiveIfEmpty }) {
       appendBootLog(`已授权设备: ${picked.modeLabel} (${picked.vidPidHex})`);
       renderDeviceState();
     }
+    await ensureWasmReady();
     const explicitProfileId = $('select-profile').value || null;
     const res = await state.service.advanceBoot({
       explicitProfileId,
@@ -568,6 +609,12 @@ function openUninstallModal(app) {
 async function handleSelectedAmrFiles(fileList) {
   const files = Array.from(fileList || []).filter(Boolean);
   if (files.length === 0) return;
+  try {
+    await ensureWasmReady();
+  } catch (err) {
+    showToast(`WASM 加载失败: ${err.message}`);
+    return;
+  }
   const existingMap = new Map();
   if (state.installedAppsState && Array.isArray(state.installedAppsState.apps)) {
     for (const a of state.installedAppsState.apps) existingMap.set(a.appid, a.version);
@@ -602,6 +649,10 @@ async function handleSelectedAmrFiles(fileList) {
   const ready = isRescueReady();
   const listWrap = document.createElement('div');
   listWrap.className = 'preview-list';
+  const riskNotice = document.createElement('div');
+  riskNotice.className = 'risk-warning-inline';
+  riskNotice.innerHTML = '<strong>⚠️ 严肃风险警告：</strong>非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发系统异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。';
+  listWrap.appendChild(riskNotice);
 
   const confirmBtnState = { count: previews.filter((x) => x.selected && !x.blocked).length };
   const updateConfirm = () => {
@@ -710,7 +761,13 @@ async function installAmrQueue(targets) {
   }
 }
 
-function openBlacklistModal() {
+async function openBlacklistModal() {
+  try {
+    await ensureWasmReady();
+  } catch (err) {
+    showToast(`WASM 加载失败: ${err.message}`);
+    return;
+  }
   const list = state.wasm.listBlacklist();
   const wrap = document.createElement('div');
   wrap.innerHTML = `<p class="muted small">为保护社区付费应用开发者权益，以下应用在 WASM 本地预检与救援固件 <code>miniapp_cli</code> 双端均禁止一键/离线安装：</p>`;
@@ -838,6 +895,7 @@ async function runSingleExport(item) {
   $('backup-transfer-meta').textContent = '准备中…';
 
   try {
+    await ensureWasmReady();
     const res = await state.service.exportBackupItem(item, {
       signal: ac.signal,
       onProgress: (done, total, speed) => {
@@ -871,6 +929,7 @@ async function runBatchExport() {
   $('backup-transfer-card').classList.remove('hidden');
 
   try {
+    await ensureWasmReady();
     const res = await state.service.exportBackupBatch(targets, {
       signal: ac.signal,
       onProgress: (name, done, total, speed) => {
@@ -1124,26 +1183,52 @@ async function runTerminalCommand(cmd) {
 
 // ---- Wire Events & Boot ----
 
-async function init() {
-  renderCompatibilityBanner();
-
-  // Tabs
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll('.tab-btn').forEach((b) => {
-        const active = b.dataset.tab === target;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-      document.querySelectorAll('.tab-panel').forEach((p) => {
-        p.classList.toggle('active', p.id === `tab-${target}`);
-      });
-      if (target === 'apps' && isRescueReady() && !state.installedAppsState) refreshInstalledApps();
-      if (target === 'backup' && isRescueReady() && !state.backupCatalog) refreshBackupList();
-      if (target === 'advanced' && isRescueReady() && state.explorerEntries.length === 0) refreshExplorer();
-    });
+function activateTab(target, { updateHash = true } = {}) {
+  const next = VALID_TABS.has(target) ? target : 'boot';
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const active = b.dataset.tab === next;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
   });
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${next}`);
+  });
+  if (updateHash && typeof history !== 'undefined' && typeof location !== 'undefined') {
+    const nextUrl = next === 'boot' ? `${location.pathname}${location.search}` : `#${next}`;
+    if ((next === 'boot' && location.hash) || (next !== 'boot' && location.hash !== `#${next}`)) {
+      history.replaceState(null, '', nextUrl);
+    }
+  }
+  if (next === 'apps' && isRescueReady() && !state.installedAppsState) refreshInstalledApps();
+  if (next === 'backup' && isRescueReady() && !state.backupCatalog) refreshBackupList();
+  if (next === 'advanced' && isRescueReady() && state.explorerEntries.length === 0) refreshExplorer();
+}
+
+function getTabFromHash() {
+  if (typeof location === 'undefined' || !location.hash) return 'boot';
+  const raw = location.hash.replace(/^#/, '').trim().toLowerCase();
+  return VALID_TABS.has(raw) ? raw : 'boot';
+}
+
+async function init() {
+  state.service = new RescueService(null);
+  renderCompatibilityBanner();
+  renderDeviceState();
+
+  // Tabs & URL hash sync
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => activateTab(btn.dataset.tab, { updateHash: true }));
+  });
+  window.addEventListener('hashchange', () => {
+    const raw = (location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (VALID_TABS.has(raw) || raw === '') {
+      activateTab(raw || 'boot', { updateHash: false });
+    }
+  });
+  const initialTab = getTabFromHash();
+  if (initialTab !== 'boot') {
+    activateTab(initialTab, { updateHash: false });
+  }
 
   // Advanced sub-tabs
   document.querySelectorAll('[data-subtab]').forEach((btn) => {
@@ -1170,17 +1255,16 @@ async function init() {
     chipsEl.appendChild(b);
   }
 
-  // Load WASM + Profiles
-  try {
-    state.wasm = await PenWasm.load('./assets/pen_web_wasm.wasm');
-    state.service = new RescueService(state.wasm);
-    await state.service.loadProfiles();
-    renderProfiles();
-    appendBootLog('WASM 核心与机型 Profile 已加载就绪。');
-  } catch (err) {
-    appendBootLog(`[错误] 初始化失败: ${err.message}`);
-    showToast(`初始化失败: ${err.message}`);
-    return;
+  // Warm up WASM + Profiles when browser is idle so first paint is never blocked
+  const warmupWasm = () => {
+    ensureWasmReady().catch((err) => {
+      showToast(`初始化失败: ${err.message}`);
+    });
+  };
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(warmupWasm, { timeout: 1500 });
+  } else {
+    setTimeout(warmupWasm, 0);
   }
 
   // Bind controls
@@ -1210,6 +1294,7 @@ async function init() {
     e.target.value = '';
     if (!file) return;
     try {
+      await ensureWasmReady();
       const prof = await state.service.importProfileZipFile(file);
       renderProfiles();
       $('select-profile').value = prof.id;

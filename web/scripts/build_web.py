@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +18,105 @@ WEB_SRC = ROOT / "web" / "src"
 PROFILES_DIR = ROOT / "profiles"
 OUT_DIR = ROOT / "dist" / "web"
 WASM_TARGET = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "pen_web_wasm.wasm"
+SITE_URL = os.environ.get("PEN_WEB_SITE_URL", "https://pentool.codingxiaoheng.me").rstrip("/")
+COMPRESSIBLE_SUFFIXES = {
+    ".html",
+    ".css",
+    ".js",
+    ".json",
+    ".svg",
+    ".xml",
+    ".txt",
+    ".webmanifest",
+    ".wasm",
+    ".md",
+}
+COMPRESSIBLE_EXACT_NAMES = {"LICENSE"}
+
+
+def detect_app_version() -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "describe", "--tags", "--always"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if out:
+            return out.lstrip("v")
+    except Exception:
+        pass
+    return "dev"
+
+
+def detect_lastmod_date() -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "log", "-1", "--format=%cs"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def write_seo_files(out_dir: Path, app_version: str, lastmod: str) -> None:
+    css_path = out_dir / "styles.css"
+    index_path = out_dir / "index.html"
+    css_hash = sha256_file(css_path)[:8]
+
+    html = index_path.read_text(encoding="utf-8")
+    html = html.replace("__APP_VERSION__", app_version)
+    html = html.replace('href="./styles.css"', f'href="./styles.css?v={css_hash}"')
+    index_path.write_text(html, encoding="utf-8")
+
+    robots_txt = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /profiles/*.bin\n"
+        "Disallow: /profiles/*.itb\n"
+        "\n"
+        f"Sitemap: {SITE_URL}/sitemap.xml\n"
+    )
+    (out_dir / "robots.txt").write_text(robots_txt, encoding="utf-8")
+
+    sitemap_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url>\n"
+        f"    <loc>{SITE_URL}/</loc>\n"
+        f"    <lastmod>{lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        "</urlset>\n"
+    )
+    (out_dir / "sitemap.xml").write_text(sitemap_xml, encoding="utf-8")
+
+
+def generate_gzip_sidecars(out_dir: Path) -> int:
+    count = 0
+    for path in sorted(out_dir.rglob("*")):
+        if not path.is_file() or path.suffix == ".gz":
+            continue
+        if path.suffix.lower() not in COMPRESSIBLE_SUFFIXES and path.name not in COMPRESSIBLE_EXACT_NAMES:
+            continue
+        raw = path.read_bytes()
+        if len(raw) < 256:
+            continue
+        compressed = gzip.compress(raw, compresslevel=9)
+        if len(compressed) >= len(raw):
+            continue
+        gz_path = path.with_name(f"{path.name}.gz")
+        gz_path.write_bytes(compressed)
+        st = path.stat()
+        os.utime(gz_path, (st.st_atime, st.st_mtime))
+        count += 1
+    return count
 
 
 def sha256_file(path: Path) -> str:
@@ -121,6 +223,11 @@ def main() -> int:
     # Copy static frontend files
     shutil.copytree(WEB_SRC, OUT_DIR, dirs_exist_ok=True)
 
+    # Inject version, cache-bust stylesheet, and emit robots.txt + sitemap.xml
+    app_version = detect_app_version()
+    lastmod = detect_lastmod_date()
+    write_seo_files(OUT_DIR, app_version=app_version, lastmod=lastmod)
+
     # Bundle root license and third-party binary provenance notices
     for doc_name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
         doc_path = ROOT / doc_name
@@ -143,8 +250,9 @@ def main() -> int:
         encoding="utf-8",
     )
 
+    gz_count = generate_gzip_sidecars(OUT_DIR)
     total_bytes = sum(p.stat().st_size for p in OUT_DIR.rglob("*") if p.is_file())
-    print(f"[OK] Built {OUT_DIR} ({len(index_data['profiles'])} profiles, WASM={wasm_dest.stat().st_size // 1024} KiB, total={total_bytes / 1048576:.2f} MiB)")
+    print(f"[OK] Built {OUT_DIR} (v={app_version}, {len(index_data['profiles'])} profiles, WASM={wasm_dest.stat().st_size // 1024} KiB, {gz_count} gz sidecars, total={total_bytes / 1048576:.2f} MiB)")
     return 0
 
 

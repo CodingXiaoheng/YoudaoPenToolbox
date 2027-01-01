@@ -169,6 +169,13 @@ fn print_banner() {
     );
     println!("  纯内存运行 · 零 eMMC 引导改动 · 支持 RK3566 / RK3562");
     println!("------------------------------------------------------------");
+    println!("  [!! 严肃风险警告：变砖、数据丢失与官方保修影响 !!]");
+    println!("  非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、");
+    println!("  增加耗电、引发异常或影响官方保修，请确认由设备所有权人知情自愿操作。");
+    println!("  进行内存救援引导、安装第三方 .amr 应用、挂载读写系统分区或切换");
+    println!("  A/B 槽位均存在系统损坏（变砖）、数据丢失及丧失原厂官方保修的严肃");
+    println!("  风险！操作前请务必先导出关键分区镜像，一切后果由操作者自行承担。");
+    println!("------------------------------------------------------------");
     println!("  [重要声明] 独立第三方开源项目 (MIT License) · 非网易有道官方");
     println!("  • 与网易有道及瑞芯微无隶属/授权关系，型号名仅作兼容性说明。");
     println!("  • 仅走芯片标准 USB 内存引导，零漏洞利用，零有道闭源二进制。");
@@ -182,6 +189,10 @@ fn flow_show_legal_and_provenance() -> Result<(), String> {
     println!("================ 免责声明、MIT 许可与二进制组件溯源 ================");
     println!("版本: YoudaoPenToolbox v{}", env!("CARGO_PKG_VERSION"));
     println!("开源协议: MIT License (Copyright (c) 2026-2027 CodingXiaoheng)");
+    println!("[严肃风险警告] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有");
+    println!("          体验、增加耗电、引发异常或影响官方保修，请确认由设备所有权人知情");
+    println!("          自愿操作。引导、装包、改分区或切槽位均存在变砖、数据丢失与丧失");
+    println!("          原厂官方保修的严肃风险，请务必提前备份关键分区镜像。");
     println!("独立声明: 与网易 / 网易有道及瑞芯微（Rockchip）无任何隶属、合作或授权");
     println!("          关系；产品名称与型号仅作硬件兼容性说明 (Nominative Fair Use)。");
     println!("合规边界: 零固件漏洞利用、零云端鉴权绕过、零改写 eMMC 引导分区；");
@@ -623,6 +634,8 @@ fn flow_list_apps(dev: &UsbDeviceInfo) -> Result<(), String> {
 }
 
 fn flow_install_amr(dev: &UsbDeviceInfo) -> Result<(), String> {
+    println!();
+    println!("[! 严肃风险警告] 非官方第三方软件未经设备原厂商测试认证，可能改变设备原有体验、增加耗电、引发系统异常（甚至变砖）或影响官方保修，请确认由设备所有权人知情自愿操作。");
     println!();
     let candidates = scan_local_amr_files(&default_amr_search_dirs());
     print_local_amr_candidates(&candidates);
